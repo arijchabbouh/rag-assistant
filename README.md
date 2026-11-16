@@ -357,6 +357,7 @@ requirements-deploy.txt  Python dependencies of the image (no Streamlit, no test
 deploy/                prepare_space.py (allow-list copy to space_build/, the build folder),
                        space_README.md (settings file, only for a Hugging Face Space)
 DEPLOY.md              deployment options and steps (French)
+docs/WALKTHROUGH.md    module-by-module walkthrough for interviews (French)
 INTERVIEW_QA.md        interview questions (being merged into docs/WALKTHROUGH.md)
 docs/demo.gif          20 s demo at the top of this README
 docs/screenshot.png    screenshot of grouped sources
