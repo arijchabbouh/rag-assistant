@@ -4,7 +4,13 @@ A chat assistant that answers students' questions from the school's official doc
 (study plans, academic calendar, student guide, internship forms). Every answer **cites its source**
 (file and page), and the assistant **refuses to answer** when the documents don't contain the information.
 
-![The React interface: "quelles sont toutes les dates du calendrier ?" answered with a table; its 25 excerpts are grouped in one source card, and citation [6] has opened excerpt 6](docs/screenshot.png)
+> **Status: ready for deployment, not deployed.** The app runs on a local machine only; it is not online.
+> A container image is ready and was tested locally (see [Deployment](#deployment)).
+
+![Demo: a question is typed, the answer comes as a table with citations, and clicking citation [1] opens its source](docs/demo.gif)
+
+*20-second recording of a real session on a local machine (2026-11-16, real Gemini answer); the pauses on the
+table and on the source are held longer so they can be read.*
 
 ## How it works
 
@@ -150,6 +156,8 @@ python -m pytest -q
 
 `frontend/` is a Vite + React app that calls the API. It never talks to Gemini directly.
 
+![The React interface: "quelles sont toutes les dates du calendrier ?" answered with a table; its 25 excerpts are grouped in one source card, and citation [6] has opened excerpt 6](docs/screenshot.png)
+
 - Chat with answers rendered as Markdown, including tables (`react-markdown` + `remark-gfm`).
 - Citations `[n]` are buttons: they open the card holding excerpt n and move the focus to that excerpt.
 - Sources are grouped by document and page: one card "Calendrier universitaire 2026-2027 · page 1 ·
@@ -183,10 +191,23 @@ Production build: `npm run build` (output in `frontend/dist/`, not in git); `uvi
 
 ## Deployment
 
-Hugging Face Spaces (Docker, port 7860): step by step in [DEPLOY.md](DEPLOY.md). The `Dockerfile` builds the
-page, installs CPU-only torch, downloads the embedding model at build time and runs uvicorn as a non-root
-user. `chunks.json` and `embeddings.npy` stay out of the public repository: `deploy/prepare_space.py` copies
-an allow-list of files (including them) into `space_build/` for a private Space.
+**Ready for deployment, not deployed.** The planned host, Hugging Face Spaces, now requires a paid
+subscription for Docker Spaces (November 2026), so nothing is online.
+
+What is ready: a `Dockerfile` that builds the page, installs CPU-only torch, downloads the embedding model at
+build time and runs uvicorn on port 7860 as a non-root user; a `.dockerignore`; and `deploy/prepare_space.py`,
+which copies an allow-list of files (code, `chunks.json`, `embeddings.npy`) into `space_build/`, the build
+folder. `chunks.json` and `embeddings.npy` never go to the public repository. The image was built and tested
+locally on 2026-11-16.
+
+Alternatives, step by step in [DEPLOY.md](DEPLOY.md) (French):
+
+- **Local demo**: `npm run build` then `uvicorn api:app --port 8000`, or the Docker image on port 7860.
+- **Temporary tunnel** (cloudflared, ngrok) to show the local app to someone; anyone with the link uses your
+  Gemini key, so stop it right after.
+- **Google Cloud Run**: deploy the same image with `--port 7860` (Cloud Run expects 8080 by default); the
+  image stays private in your project.
+- **Hugging Face Spaces** with a paid subscription: the original plan, still documented.
 
 ## Adding or archiving a document
 
@@ -252,11 +273,20 @@ The test set is small: one question is about 2 points, so these numbers show a t
 - **Answers can be wrong.** Always check the cited source.
 - **Only retrieval is evaluated.** The answers written by the LLM, including refusals, are not scored yet.
 - **Paraphrases are the weak spot:** 4 of 16 reworded questions never get the right chunk in the top 8.
-- **A refused question gets one more try**: the model rewrites it as a clear question, the search runs
-  again, the model answers again (two more Gemini calls, only on refusals). A second refusal is kept, with
-  "Essayez de reformuler votre question avec plus de détails (filière, année)." It does not always help:
-  on 2026-11-15 it recovered "PFE durée minimum" once out of two runs, and never "Le rapport de PFE
-  confidentiel ?" (the answer is in the English agreement, rank 26 for the rewritten question).
+- **The retry after a refusal recovers only about half of the badly worded questions.** The model rewrites
+  the question, the search runs again, the model answers again. On 2026-11-15 it recovered "PFE durée
+  minimum" once out of two runs, and never "Le rapport de PFE  confidentiel ?" (the answer is in the English
+  agreement, rank 26 for the rewritten question). A second refusal is kept, with "Essayez de reformuler votre
+  question avec plus de détails (filière, année)."
+- **A refusal costs 3 Gemini calls** (answer, rewrite, second answer) instead of 1, so refused questions use
+  the free quota three times faster. Answered questions still cost 1 call.
+- **The search is purely semantic.** Only embeddings are compared: no keyword search (BM25) next to it.
+  Exact codes and rare words ("ISI6", a course name with a typo, a date) can be missed when the meaning of the
+  question is close to other chunks; French questions about English documents rank them low.
+- **The documents contradict each other on the PFE duration**: 15 weeks in the internship agreement ("minimum
+  duration of the internship is 15 weeks") and in the student guide ("quinze (15) semaines réservées à la
+  réalisation du projet de fin d'études"), "Minimum 16 semaines" in the study plans. The assistant can give
+  either; only the administration can say which is right.
 - **"List everything" questions are partial.** They get 25 chunks, but the calendar alone has 50 lines:
   "toutes les dates du calendrier" returns part of them, with a warning that the list may be incomplete.
 - **Vocabulary mismatch is fixed by hand, word by word.** Students say "options", the Informatique study
@@ -271,8 +301,9 @@ The test set is small: one question is about 2 points, so these numbers show a t
 - **Gemini answer time varies a lot** (0.6 to 18 s for a trivial prompt on 2026-11-09). Each model gets
   30 s (`ask.TIMEOUT_MS`), then the next one is tried. The faster model is first, a "lite" one: its
   answers are not evaluated yet.
-- **API rate limit is in memory, per process:** it resets on restart, is not shared between several
-  uvicorn workers, and behind a reverse proxy every client has the proxy's IP.
+- **API rate limit is in memory, per process:** it resets on restart and is not shared between several
+  uvicorn workers or containers. Behind a proxy it needs `uvicorn --proxy-headers` (set in the `Dockerfile`),
+  otherwise every visitor has the proxy's IP.
 - **Archive detection is a word list.** A question about the past without one of those words won't see
   archived documents; a current question containing "avant" will.
 - **No OCR:** scanned PDFs are not read.
@@ -311,18 +342,24 @@ add_question.py        helper to add a test question
 results.md             history of every measured change
 DECISIONS.md           design choices, alternatives, known weaknesses
 
-debug_question.py, why.py, search.py, find_chunk.py, show_chunk.py, show_source.py,
-show_page.py, test_tables.py, check_documents.py, check_years.py, list_semesters.py
-                       small debugging tools (inspect chunks, pages, retrieval)
+debug_question.py      rank of the expected chunk for one eval question (same search as evaluate.py)
+why.py                 what the real search returns for a question (typo fixes, synonyms, archives)
+find_chunk.py, show_source.py, list_semesters.py, check_years.py
+                       inspect chunks.json (by word, by document, study-plan semesters)
+test_tables.py, check_documents.py
+                       inspect the PDFs (tables of one page; pages and characters per document)
 
 .streamlit/config.toml interface theme
 public/LOGO.jpg        logo shown in both interfaces
-Dockerfile             image for Hugging Face Spaces (page + API, port 7860)
+Dockerfile             container image (page + API, port 7860); ready, not deployed
 .dockerignore          never in the image: documents, .env, .venv, node_modules, feedback.jsonl
 requirements-deploy.txt  Python dependencies of the image (no Streamlit, no test tools)
-deploy/                prepare_space.py (allow-list copy to space_build/), space_README.md (Space settings)
-DEPLOY.md              deployment guide (French)
-docs/screenshot.png    README screenshot
+deploy/                prepare_space.py (allow-list copy to space_build/, the build folder),
+                       space_README.md (settings file, only for a Hugging Face Space)
+DEPLOY.md              deployment options and steps (French)
+INTERVIEW_QA.md        interview questions (being merged into docs/WALKTHROUGH.md)
+docs/demo.gif          20 s demo at the top of this README
+docs/screenshot.png    screenshot of grouped sources
 .env.example           template for .env (the real .env is never committed)
 
 Not in git: documents/, chunks.json, embeddings.npy, feedback.jsonl, .env, .venv/,

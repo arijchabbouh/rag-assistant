@@ -6,13 +6,13 @@ Model answers. Rewrite each one in your own words before the interview.
 
 ### How did you evaluate your RAG system? / Comment as-tu évalué ton système RAG ?
 
-**EN** — I wrote 52 questions by hand. For each one I recorded which file holds the answer and a piece of
+**EN** — I wrote 62 questions by hand. For each one I recorded which file holds the answer and a piece of
 text that the right chunk must contain. A script runs the retrieval for every question and computes hit@k
 (is the right chunk in the top k?) and MRR (the average of 1/rank). I tag questions by type, so I can see
 that questions worded like the documents score 100% hit@8 while paraphrases score 75%. I only evaluate
 retrieval for now; the generated answers are not scored yet.
 
-**FR** — J'ai écrit 52 questions à la main. Pour chacune, j'ai noté le fichier qui contient la réponse et
+**FR** — J'ai écrit 62 questions à la main. Pour chacune, j'ai noté le fichier qui contient la réponse et
 un bout de texte que le bon chunk doit contenir. Un script lance la recherche pour chaque question et
 calcule hit@k (le bon chunk est-il dans les k premiers ?) et le MRR (la moyenne de 1/rang). Les questions
 sont classées par type : celles formulées comme les documents obtiennent 100 % de hit@8, les

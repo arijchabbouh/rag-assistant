@@ -1,7 +1,9 @@
-"""Builds space_build/: exactly the files the Hugging Face Space needs, nothing else (allow-list).
+"""Builds space_build/: exactly the files the container image needs, nothing else (allow-list).
+The folder is the Docker build context for any host (DEPLOY.md: local Docker, Cloud Run, or a paid
+Hugging Face Space, where it is uploaded as is). The project is not deployed.
 
     python deploy/prepare_space.py
-    hf upload <your-name>/<space-name> space_build . --repo-type space
+    docker build -t assistant-enicarthage space_build
 
 An allow-list rather than "upload the project minus some folders": a file that is not listed here
 (school documents, .env, feedback.jsonl, a new personal file...) can never reach the Space by mistake.
@@ -84,7 +86,8 @@ def main():
     print(f"space_build/ ready: {len(copied)} files, {total / 1e6:.1f} MB, index of {n_chunks} chunks.")
     for c in copied:
         print("  ", c)
-    print("\nNext (see DEPLOY.md): hf upload <your-name>/<space-name> space_build . --repo-type space")
+    print("\nNext (see DEPLOY.md): docker build -t assistant-enicarthage space_build"
+          "  -- and delete space_build/ after use (it holds a copy of chunks.json)")
 
 
 if __name__ == "__main__":
