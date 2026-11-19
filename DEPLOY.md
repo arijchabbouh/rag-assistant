@@ -29,6 +29,10 @@ Dans les commandes, `<...>` est à remplacer.
 - **Le disque d'un conteneur est éphémère** sur les offres gratuites : `feedback.jsonl` (les « Signaler une
   réponse fausse ») est perdu à chaque redémarrage, tant qu'un stockage persistant n'est pas branché.
 - **Tous les visiteurs partagent la clé Gemini** et ses limites gratuites.
+- **Mode de recherche** : `SEARCH_MODE` vaut `semantic` par défaut (voir le README, « Search modes »). Pour
+  `SEARCH_MODE=hybrid+rerank`, construire l'image avec `--build-arg WITH_RERANKER=1` (+0,47 Go) : sinon le
+  modèle n'est pas dans l'image, et `HF_HUB_OFFLINE=1` l'empêche d'être téléchargé, donc la première question
+  échoue. Compter aussi 2,5 à 3 s de plus par question sur un processeur.
 - **La limite de 20 questions par minute** est comptée par adresse IP grâce à `--proxy-headers` (dans le
   `Dockerfile`) : derrière un proxy, sans cette option, tous les visiteurs auraient la même adresse.
 

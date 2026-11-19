@@ -276,11 +276,27 @@ def rrf(rankings, n, k=RRF_K):
 
 # ------------------------------------------------------------------- search modes
 
-SEARCH_MODES = ("semantic", "hybrid")
+SEARCH_MODES = ("semantic", "hybrid", "hybrid+rerank")
 DEFAULT_SEARCH_MODE = "semantic"
 SEARCH_MODE = os.environ.get("SEARCH_MODE", DEFAULT_SEARCH_MODE)
 if SEARCH_MODE not in SEARCH_MODES:
     raise SystemExit(f"SEARCH_MODE={SEARCH_MODE!r}: use one of {', '.join(SEARCH_MODES)}")
+
+
+# Reranker (mode "hybrid+rerank"): a cross-encoder reads the question and each candidate TOGETHER and gives a
+# relevance score; slower than comparing two precomputed embeddings, so it only reorders the RERANK_DEPTH best
+# chunks of the fusion. Multilingual (fr, en, ar), Apache-2.0, 471 MB. Loaded on first use only.
+RERANK_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+RERANK_DEPTH = 25
+_reranker = None
+
+
+def reranker():
+    global _reranker
+    if _reranker is None:
+        from sentence_transformers import CrossEncoder
+        _reranker = CrossEncoder(RERANK_MODEL)
+    return _reranker
 
 
 def search_scores(text, allowed, mode):
@@ -296,6 +312,12 @@ def search_scores(text, allowed, mode):
         matched = ids[keyword[ids] > 0]                 # chunks sharing no word with the question get nothing
         by_words = matched[np.argsort(keyword[matched])[::-1]]
         scores = rrf([by_meaning[:RRF_DEPTH], by_words[:RRF_DEPTH]], len(chunks))
+        if mode == "hybrid+rerank":
+            candidates = ids[np.argsort(scores[ids])[::-1][:RERANK_DEPTH]]
+            relevance = reranker().predict([(text, chunks[i]["text"]) for i in candidates])
+            # the candidates move above every other chunk (fusion scores are below 0.04), in the reranker's order
+            for position, i in enumerate(candidates[np.argsort(relevance)[::-1]]):
+                scores[i] = 2.0 - position / 100
     scores[~allowed] = -1.0     # lower than any real score: these chunks go last
     return scores
 
@@ -303,7 +325,8 @@ def search_scores(text, allowed, mode):
 def retrieve(question, k=None, fix=True, include_archive=None, mode=None):
     """Return the k chunks closest to the question (k chosen from the question if not given).
     Chunks of archived documents are left out, unless the question asks about the past.
-    mode: "semantic" (embeddings only) or "hybrid" (embeddings + BM25, fused by RRF); default SEARCH_MODE."""
+    mode: "semantic" (embeddings only), "hybrid" (embeddings + BM25, fused by RRF) or "hybrid+rerank" (the 25 best
+    of the fusion reordered by a cross-encoder); default SEARCH_MODE."""
     if k is None:
         k = top_k_for(question)
     if include_archive is None:

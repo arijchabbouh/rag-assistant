@@ -1,6 +1,7 @@
 # Visite guidée du code — pour l'entretien
 
-Ce document explique le projet module par module, à partir du code réel (état du 2026-11-16, commit `b32f119`).
+Ce document explique le projet module par module, à partir du code réel (état du 2026-11-16, commit `b32f119`,
+plus la recherche hybride de la branche `hybrid-search`, 2026-11-20, partie 6 bis).
 Chaque nom de fichier, de fonction et chaque chiffre vient du dépôt ou de tes données.
 
 **Le projet en trois lignes.** Un assistant qui répond aux questions des étudiants de l'ENICarthage à partir des
@@ -304,14 +305,17 @@ de lettres) avec `fix_word` :
    radical, terminaisons de `INFLECTIONS` comme « ent »/« es ») : « visitent » ne devient pas « visites » ;
 6. on garde la majuscule initiale.
 
-**`retrieve(question, k=None, fix=True, include_archive=None)`, ligne par ligne.**
+**`retrieve(question, k=None, fix=True, include_archive=None, mode=None)`, ligne par ligne** (mode par défaut
+`semantic` ; les deux autres modes sont dans la partie 6 bis).
 1. `k` vaut `top_k_for(question)` s'il n'est pas donné : 8, ou 25 pour une énumération ;
 2. `include_archive` vaut `wants_archive(question)` : vrai seulement si la question parle du passé ;
-3. `model.encode(["query: " + expand(question, fix)], normalize_embeddings=True)[0]` : l'embedding de la question
-   **nettoyée et enrichie**, avec le préfixe `query:` ;
-4. `scores = embeddings @ vec` : un produit matriciel = la similarité avec les 503 chunks d'un coup ;
-5. si on exclut les archives : `scores[ARCHIVED] = -1.0` (plus bas que n'importe quelle vraie similarité, donc les
-   chunks archivés passent en dernier) ;
+3. `allowed` : un tableau de vrai/faux, faux pour les chunks archivés quand on les exclut ;
+4. `search_scores(expand(question, fix), allowed, mode)` calcule un score par chunk. En mode `semantic` :
+   `model.encode(["query: " + texte], normalize_embeddings=True)[0]` donne l'embedding de la question **nettoyée et
+   enrichie** (préfixe `query:`), puis `embeddings @ vec`, un produit matriciel, donne la similarité avec les 503
+   chunks d'un coup ;
+5. les chunks non autorisés reçoivent `-1.0` (plus bas que n'importe quel vrai score) : les archives passent en
+   dernier ;
 6. `np.argsort(scores)[::-1][:k]` : les indices triés du plus grand au plus petit score, les k premiers.
 
 **Autres fonctions.**
@@ -325,8 +329,8 @@ de lettres) avec `fix_word` :
   + une ligne « Vocabulaire des documents » quand un synonyme s'applique.
 
 **Choix et alternatives.**
-- Recherche **purement sémantique** (embeddings), sans recherche par mots-clés (BM25). Plus simple ; limite connue
-  pour les codes exacts et les documents en anglais.
+- Recherche **sémantique par défaut** (embeddings). La recherche par mots-clés (BM25) et un reranker existent en
+  option, mesurés dans la partie 6 bis : ils ne sont pas activés par défaut.
 - Correcteur maison plutôt qu'un correcteur orthographique complet : un dictionnaire français entier est lourd, et
   ce qui compte est de retrouver **les mots des documents**.
 - Énumération et archives détectées par **regex** plutôt qu'en demandant au LLM : gratuit, instantané, et une
@@ -349,6 +353,95 @@ recherche. Trois bugs réels ici :
    rester identiques ; et je mesure avec `evaluate.py`.
 3. *Pourquoi pas de seuil de score pour refuser ?* Les scores sont serrés (0,848 / 0,830 / 0,828) : un seuil fixe
    serait fragile. C'est le LLM qui refuse, avec la règle 3.
+
+---
+
+## 6 bis. La recherche hybride (`build_prompt.py`, branche `hybrid-search`)
+
+**Rôle.** Proposer deux autres façons de classer les chunks, en plus des embeddings : une recherche par mots
+(BM25), fusionnée avec celle par le sens, et un reranker qui relit les 25 meilleurs candidats. On choisit avec la
+variable d'environnement `SEARCH_MODE` : `semantic` (défaut), `hybrid`, `hybrid+rerank`.
+
+**Lexique de cette partie.**
+- **BM25** : un score par mots communs entre la question et le chunk ; un mot rare (« ISI6 ») compte beaucoup, un
+  mot présent partout compte peu. Il ne comprend pas le sens : « absence » et « absences » sont deux mots différents.
+- **Fusion RRF** (*Reciprocal Rank Fusion*) : on ne mélange pas les scores (ils n'ont pas la même échelle), mais
+  les **rangs** : score = somme de 1 / (60 + rang) sur les deux classements.
+- **Reranker (cross-encoder)** : un modèle qui lit la question **et** le chunk ensemble et donne une note de
+  pertinence. Plus précis que la comparaison de deux embeddings calculés séparément, mais beaucoup plus lent : on
+  ne l'applique qu'aux 25 meilleurs.
+
+**Entrée → sortie.** Même entrée et même sortie que `retrieve()` : la question, puis une liste de chunks. Exemple
+réel : pour « Si je ne viens pas à un examen, quelle note j'obtiens ? », l'article du guide « Toute absence à
+l'une des épreuves des examens est sanctionnée par la note zéro » est au rang 24 en `semantic`, au rang 2 en
+`hybrid` et au rang 1 en `hybrid+rerank`.
+
+**Fonctions importantes.**
+- `tokenize(text)` : minuscules, sans accents, mots de 2 lettres et plus. Les mots outils (`STOPWORDS` : « de »,
+  « la », « quel », « the »...) sont retirés, **sauf s'ils sont écrits en majuscules** : « SI » (Panier SI) n'est
+  pas le « si » français. Un code garde sa ponctuation et donne aussi ses morceaux : « ISI6.Panier » →
+  `isi6.panier`, `isi6`, `panier` ; « UE 2.2 » → `ue`, `2.2`.
+- `BM25 = BM25Okapi([...])` : l'index est construit **une fois**, au chargement du module (`rank_bm25`).
+- `rrf(rankings, n, k=60)`, ligne par ligne : un tableau de zéros, un par chunk ; pour chaque classement, le chunk
+  au rang r (à partir de 1) reçoit `1 / (60 + r)`. Exemple écrit à la main dans `tests/test_hybrid.py` : classements
+  [2, 0, 1] et [1, 2] → chunk 2 = 1/61 + 1/62, chunk 1 = 1/63 + 1/61, chunk 0 = 1/62, donc l'ordre 2, 1, 0.
+- `search_scores(text, allowed, mode)` en mode `hybrid` : classement par le sens des chunks autorisés ; classement
+  BM25 des seuls chunks qui partagent au moins un mot avec la question ; fusion des **50 premiers** de chaque
+  classement (`RRF_DEPTH`). En mode `hybrid+rerank` : les 25 premiers de la fusion (`RERANK_DEPTH`) sont notés par
+  `reranker().predict(...)` et placés devant tous les autres, dans l'ordre du reranker.
+- `reranker()` : charge `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` **à la première utilisation** seulement
+  (multilingue fr/en/ar, licence Apache-2.0, 471 Mo) : le démarrage en mode par défaut ne change pas.
+
+**Les vrais chiffres (62 questions, rang compté dans les 8 premiers).**
+
+| Mode | hit@1 | hit@3 | hit@5 | hit@8 | MRR | temps moyen de recherche |
+|---|---|---|---|---|---|---|
+| `semantic` (défaut) | 74 % | 85 % | 89 % | 90 % | 0,795 | 38 ms |
+| `hybrid` | 73 % | 87 % | 89 % | 89 % | 0,794 | 40 ms |
+| `hybrid+rerank` | 85 % | 92 % | 94 % | 94 % | 0,882 | 2 526 ms |
+
+Par type (MRR, dans l'ordre semantic / hybrid / hybrid+rerank) : direct 0,901 / 0,886 / 0,974 ; reformulations
+0,708 / 0,740 / 0,865 ; bruitées 0,770 / 0,755 / 0,796 ; multilingues 0,492 / 0,500 / 0,667. Les temps varient
+d'un passage à l'autre sur l'ordinateur portable (reranker : 2,5 s puis 3,2 s). L'image Docker avec le reranker
+(`--build-arg WITH_RERANKER=1`) contient 465 Mo de fichiers en plus. Détail question par question : `results.md`.
+
+**Choix et alternatives écartées.**
+- **Pourquoi `semantic` reste le défaut.** La règle fixée avant de mesurer : garder une étape seulement si elle fait
+  mieux sur hit@5 et sur le MRR. `hybrid` : hit@5 identique (89 %), MRR à 0,001 près ; il aide certaines
+  reformulations mais en abîme d'autres. `hybrid+rerank` : nettement meilleur (+0,087 de MRR), mais 2,5 à 3 s de
+  plus par question sur un processeur, au-delà du budget de 1,5 s, et +0,47 Go dans l'image.
+- **RRF plutôt qu'une moyenne des scores** : le score cosinus (0,8) et le score BM25 (8,2) n'ont pas la même échelle ;
+  les rangs, si. Alternative : normaliser puis pondérer les scores (un poids de plus à régler sur 62 questions).
+- **Mots outils retirés et fusion des 50 premiers seulement.** Sans eux, la première version faisait **s'effondrer
+  les questions multilingues** (MRR 0,167 au lieu de 0,492) : « de », « la », « les » apparaissent dans presque tous
+  les chunks français, qui recevaient donc deux scores RRF, alors qu'un chunk en arabe ou en anglais n'en recevait
+  qu'un (« Quels documents faut-il fournir... attestation de départ ? » : rang 1 → plus de 25). Les quatre variantes
+  ont été mesurées (commit de l'étape 1) ; garder la meilleure est un choix fait sur l'éval, donc un léger
+  ajustement au test.
+- **`rank_bm25` plutôt qu'un moteur de recherche** (Elasticsearch, OpenSearch) : 503 chunks tiennent en mémoire ;
+  un serveur de plus n'apporterait rien.
+- **Reranker multilingue de 471 Mo** plutôt que `BAAI/bge-reranker-v2-m3` (2,3 Go, trop lourd pour un processeur) ou
+  `cross-encoder/ms-marco-MiniLM-L6-v2` (91 Mo mais anglais seulement).
+
+**Ce qui peut casser.**
+- BM25 compare des mots exacts : « cmb d'absence max par semestre » passe du rang 1 au rang 19 en `hybrid`
+  (« absence » ≠ « absences » ; il faudrait réduire les mots à leur racine).
+- Les mots qui disent seulement « dans le passé » (« avant », « étaient », « anciennes ») font remonter le
+  calendrier dans BM25 ; et le reranker lit « option » au pied de la lettre : pour « quelles étaient les anciennes
+  options avant 2026 », la plaquette 2017 est au rang 8 en `semantic`, 10 en `hybrid`, 18 en `hybrid+rerank`.
+  Ces deux reculs sont gardés comme tests `xfail` stricts dans `tests/test_hybrid.py`.
+- Le reranker abîme aussi une question multilingue : « When is the resit exam session for third-year students? »,
+  rang 2 → 17.
+- Un mode inconnu dans `SEARCH_MODE` arrête le programme au chargement (message clair) ; sans réseau, le mode
+  `hybrid+rerank` échoue si le modèle n'a jamais été téléchargé (ses tests sont alors sautés).
+
+**Questions possibles.**
+1. *Pourquoi ta recherche hybride n'est-elle pas activée ?* Mesurée sur 62 questions, elle n'améliore pas hit@5 et
+   son MRR est dans le bruit ; la règle était fixée avant la mesure.
+2. *Pourquoi 60 dans la formule RRF ?* C'est la valeur habituelle : elle aplatit l'écart entre les premiers rangs
+   (1/61 et 1/62 sont proches), pour qu'aucun classement ne domine à lui seul.
+3. *Le reranker est meilleur : pourquoi ne pas l'utiliser ?* 2,5 à 3 s de plus par question sur un processeur.
+   Avec un GPU, ou en ne relisant que les 10 premiers, ce serait à remesurer.
 
 ---
 
@@ -535,19 +628,23 @@ paraphrase 16, noisy 17, crosslingual 3.
   numéros de chunk, car ils changent à chaque redécoupage ; les mots-clés survivent.
 - `metrics(ranks)` : hit@k = proportion de questions dont le bon chunk est au rang ≤ k ; MRR = moyenne de 1/rang
   (0 si absent).
-- La boucle : « BAD KEYWORDS » si aucun chunk ne peut correspondre (mots-clés faux) ; une question dont la réponse
-  est dans un document archivé est cherchée **avec** les archives ; le rang est mesuré dans les 8 premiers pour
-  toutes les questions.
+- `evaluate(mode)` : la boucle sur les questions. « BAD KEYWORDS » si aucun chunk ne peut correspondre (mots-clés
+  faux) ; une question dont la réponse est dans un document archivé est cherchée **avec** les archives ; le rang est
+  lu jusqu'à 25 (pour voir à quelle distance est un échec) mais **compté seulement s'il est dans les 8 premiers** ;
+  mesure aussi le temps moyen de recherche.
+- `changed_questions(before, after)` et `--compare` (branche `hybrid-search`) : les modes côte à côte et la liste
+  des questions dont le rang a changé ; `--markdown` produit les tableaux de `results.md`.
 
 **Choix.** On n'évalue que la recherche : gratuit, déterministe, quelques secondes. Alternatives : précision@k
 (il faudrait étiqueter tous les bons chunks), nDCG (utile avec des degrés de pertinence), RAGAS (juge la réponse
 avec un LLM : plus lent, payant, moins reproductible). Questions classées par type, car les 26 premières, trop
 proches du texte des documents, avaient 100 % : impossible de mesurer un progrès.
 
-**Ce qui casse.** Un mot-clé trop général accepte de mauvais chunks (score trop beau). Bug réel : le fichier n'a pas
-de garde `if __name__ == "__main__"` ; l'importer depuis un autre script **exécute** toute l'évaluation, et avec un
-argument sur la ligne de commande, cela a ajouté une ligne parasite dans `results.md` (retirée). Et la fuite
-`eval_questions.json` → correcteur (partie 6) faussait les scores.
+**Ce qui casse.** Un mot-clé trop général accepte de mauvais chunks (score trop beau). Bug réel : le fichier n'avait
+pas de garde `if __name__ == "__main__"` ; l'importer depuis un autre script **exécutait** toute l'évaluation, et
+avec un argument sur la ligne de commande, cela a ajouté une ligne parasite dans `results.md` (retirée). Corrigé sur
+la branche `hybrid-search` (`main()`). Et la fuite `eval_questions.json` → correcteur (partie 6) faussait les
+scores ; pour la même raison, `eval_questions.json` n'a pas été modifié pendant le travail sur la recherche hybride.
 
 **Questions possibles.**
 1. *Pourquoi le MRR en plus de hit@k ?* hit@k dit si le LLM reçoit l'information ; le MRR dit à quel rang, et les
@@ -576,6 +673,7 @@ argument sur la ligne de commande, cela a ajouté une ligne parasite dans `resul
   ▼  build_prompt.py  retrieve()
   │    expand() = correct(normalize()) + abréviations + synonymes
   │    embedding "query: ..." · produit avec embeddings.npy (503 scores)
+  │    (SEARCH_MODE=hybrid : + BM25, fusion RRF ; hybrid+rerank : + cross-encoder sur les 25 premiers)
   │    archives à -1 (sauf question sur le passé) · top 8 (25 si « liste tout »)
   ▼  build_prompt.py  build_prompt()   RULES + extraits [1]..[8] + question
   ▼  ask.py  generate()                 flash-lite → (si échec) 3.5-flash · 30 s max chacun
@@ -610,6 +708,7 @@ commit : toi seule le sais.
 | `ead4396` | `retry_after_refusal`, `rephrase`, 10 questions « noisy » | coût de 3 appels, diagnostic recherche vs refus |
 | `c315a0e` | `groupSources`, règle de la colonne « Source » | pourquoi garder la numérotation |
 | `67429ea`, `b32f119` | `Dockerfile`, `.dockerignore`, `deploy/prepare_space.py`, `DEPLOY.md`, `docs/demo.gif` | image en deux étapes, torch CPU, utilisateur non-root, `--proxy-headers`, liste blanche |
+| branche `hybrid-search` (`e66b998` et le commit de l'étape 2) | `tokenize`, `rrf`, `search_scores`, `SEARCH_MODE`, `reranker()`, `evaluate.py --compare`, `tests/test_hybrid.py`, option `WITH_RERANKER` du `Dockerfile` | BM25, la formule RRF (exemple à la main), pourquoi le défaut reste `semantic`, cross-encoder vs embeddings |
 
 Notions à maîtriser, car elles sont dans ce code : produit scalaire et similarité cosinus ; `np.argsort` ; distance
 d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/201/422/429/500/503 ; CORS et
@@ -618,8 +717,15 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 ## Limites connues
 
 - **Seule la recherche est évaluée.** Les réponses de Gemini, refus compris, ne sont pas notées automatiquement.
-- **Recherche purement sémantique** : pas de recherche par mots-clés à côté ; les codes exacts et les documents en
-  anglais (convention de PFE) sont mal classés pour une question en français.
+- **Recherche sémantique par défaut** : les codes exacts et les documents en anglais (convention de PFE) sont mal
+  classés pour une question en français. La recherche hybride (BM25 + RRF) existe mais n'améliore rien sur l'éval
+  (hit@5 89 % = 89 %, MRR 0,794 contre 0,795), et elle a ses propres reculs (pas de racines de mots : « absence » ≠
+  « absences »).
+- **Le reranker améliore nettement la recherche mais il est trop lent sur un processeur** : MRR 0,882 au lieu de
+  0,795, hit@5 94 % au lieu de 89 %, mais 2,5 à 3 s de plus par question et +0,47 Go dans l'image. Il reste
+  optionnel (`SEARCH_MODE=hybrid+rerank`).
+- **Les deux nouveaux modes perdent la plaquette 2017** pour « quelles étaient les anciennes options avant 2026 »
+  (rang 10 et 18, tests `xfail`) ; en sémantique elle n'est qu'au rang 8, à la limite.
 - **Reformulations faibles** : 4 reformulations sur 16 n'ont jamais le bon chunk dans les 8 premiers.
 - **La relance après refus récupère environ la moitié** des questions mal formulées (« PFE durée minimum » une
   fois sur deux, jamais « Le rapport de PFE  confidentiel ? »), et **un refus coûte 3 appels** à Gemini.
@@ -637,12 +743,17 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 
 1. **Évaluer les réponses**, pas seulement la recherche : un jeu de réponses attendues (et de questions qui doivent
    être refusées), noté à la main puis avec un LLM juge.
-2. **Recherche hybride** : embeddings + BM25 (mots exacts), puis un *reranker* (un modèle qui reclasse les 25
-   meilleurs) — vise directement les reformulations et le multilingue.
-3. **Questions « liste tout » sans recherche** : garder le calendrier et les plans d'études sous forme de tableau
+2. **Rendre le reranker utilisable** (il est mesuré et prêt, mais trop lent) : ne relire que les 10 premiers au lieu
+   de 25, l'exporter en ONNX ou le quantifier pour un processeur, ou l'exécuter sur un GPU ; puis remesurer temps et
+   MRR. Pour BM25 : réduire les mots à leur racine (« absences » → « absence ») et ignorer les mots qui disent
+   seulement « dans le passé », avant de le remesurer.
+3. **Agrandir le jeu d'évaluation**, surtout les questions multilingues (3 seulement) : avec 62 questions, une
+   question vaut 1,6 point, et les écarts entre `semantic` et `hybrid` sont dans le bruit. Les nouvelles questions
+   doivent être écrites sans regarder les résultats des modes, pour ne pas ajuster la recherche au test.
+4. **Questions « liste tout » sans recherche** : garder le calendrier et les plans d'études sous forme de tableau
    structuré et répondre directement.
-4. **Contrôle du découpage** : un test « nombre de lignes du PDF = nombre de chunks », pour ne plus perdre de lignes
+5. **Contrôle du découpage** : un test « nombre de lignes du PDF = nombre de chunks », pour ne plus perdre de lignes
    en silence comme avec les mois.
-5. **Signaler les contradictions** entre documents (durée du PFE) au lieu d'en choisir une.
-6. **Tests de l'interface dans le dépôt** (Playwright) et intégration continue qui lance `pytest` à chaque commit.
-7. **Stockage persistant** des signalements, et une page d'administration pour `documents_status.json`.
+6. **Signaler les contradictions** entre documents (durée du PFE) au lieu d'en choisir une.
+7. **Tests de l'interface dans le dépôt** (Playwright) et intégration continue qui lance `pytest` à chaque commit.
+8. **Stockage persistant** des signalements, et une page d'administration pour `documents_status.json`.

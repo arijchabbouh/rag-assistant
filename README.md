@@ -97,6 +97,7 @@ Command line, without the interface:
 python ask.py "quand est le forum des entreprises"
 python build_prompt.py "ta question"   # shows the retrieved chunks, writes prompt.txt, no API call
 python evaluate.py                     # retrieval scores, no API call
+python evaluate.py --compare           # the three search modes side by side (see Search modes)
 ```
 
 ## HTTP API (FastAPI)
@@ -268,6 +269,35 @@ Design choices and the alternatives considered are in [DECISIONS.md](DECISIONS.m
 
 The test set is small: one question is about 2 points, so these numbers show a trend, not a guarantee.
 
+### Search modes
+
+`SEARCH_MODE` (environment variable) chooses how chunks are found. Measured on the same 62 questions
+(branch `hybrid-search`, 2026-11-20); details, per-question rank changes and image sizes in
+[results.md](results.md).
+
+| Mode | hit@1 | hit@3 | hit@5 | hit@8 | MRR | mean search time |
+|---|---|---|---|---|---|---|
+| `semantic` (**default**) | 74% | 85% | 89% | 90% | 0.795 | 38 ms |
+| `hybrid`: embeddings + BM25, fused by Reciprocal Rank Fusion | 73% | 87% | 89% | 89% | 0.794 | 40 ms |
+| `hybrid+rerank`: + cross-encoder on the 25 best | 85% | 92% | 94% | 94% | 0.882 | 2526 ms |
+
+| Type | n | semantic MRR | hybrid MRR | hybrid+rerank MRR |
+|---|---|---|---|---|
+| direct | 26 | 0.901 | 0.886 | 0.974 |
+| paraphrase | 16 | 0.708 | 0.740 | 0.865 |
+| noisy | 17 | 0.770 | 0.755 | 0.796 |
+| crosslingual | 3 | 0.492 | 0.500 | 0.667 |
+
+- **`semantic` stays the default.** `hybrid` is no better on hit@5 (89% = 89%) and its MRR is within noise:
+  it helps some reworded questions ("Si je ne viens pas à un examen..." rank 24 -> 2) and hurts others ("cmb
+  d'absence max par semestre" 1 -> 19: BM25 matches exact words, "absence" is not "absences").
+- **`hybrid+rerank` is clearly better** (MRR +0.087, hit@5 +5 points) **but costs about 2.5 to 3 s per question
+  on a laptop CPU** (two runs: 2.5 s and 3.2 s), above the 1.5 s budget, and +465 MB in the Docker image
+  (`--build-arg WITH_RERANKER=1`). Optional: `SEARCH_MODE=hybrid+rerank`. The reranker
+  (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, multilingual, Apache-2.0, 471 MB) is downloaded on first use.
+- Both new modes lose the 2017 brochure for "quelles étaient les anciennes options avant 2026" (strict xfail
+  tests in `tests/test_hybrid.py`).
+
 ## Known limits
 
 - **Answers can be wrong.** Always check the cited source.
@@ -280,9 +310,10 @@ The test set is small: one question is about 2 points, so these numbers show a t
   question avec plus de détails (filière, année)."
 - **A refusal costs 3 Gemini calls** (answer, rewrite, second answer) instead of 1, so refused questions use
   the free quota three times faster. Answered questions still cost 1 call.
-- **The search is purely semantic.** Only embeddings are compared: no keyword search (BM25) next to it.
-  Exact codes and rare words ("ISI6", a course name with a typo, a date) can be missed when the meaning of the
-  question is close to other chunks; French questions about English documents rank them low.
+- **The default search is purely semantic.** Keyword search (BM25) and a reranker exist as options
+  (see Search modes), but BM25 alone does not help on the test set, and the reranker, which does, is too slow on
+  a CPU to be the default. With the default, exact codes and rare words can be missed, and French questions about
+  English documents rank them low.
 - **The documents contradict each other on the PFE duration**: 15 weeks in the internship agreement ("minimum
   duration of the internship is 15 weeks") and in the student guide ("quinze (15) semaines réservées à la
   réalisation du projet de fin d'études"), "Minimum 16 semaines" in the study plans. The assistant can give
@@ -322,7 +353,7 @@ The test set is small: one question is about 2 points, so these numbers show a t
 app.py                 Streamlit chat interface (older; the React one replaces it)
 frontend/              React interface (Vite): src/App.jsx, src/components/, src/styles.css, src/api.js
 api.py                 FastAPI: /ask, /health, /feedback (CORS, rate limit, error mapping)
-tests/                 pytest: API (Gemini faked), model fallback, typo fixer, synonyms
+tests/                 pytest: API (Gemini faked), model fallback, typo fixer, synonyms, hybrid search
 ask.py                 retrieval + Gemini call, model fallback, CLI entry point
 build_prompt.py        query clean-up, retrieval, enumeration/archive detection, prompt rules
 followup.py            merges the previous question for follow-ups ("et en 2ème année ?")
@@ -370,5 +401,6 @@ Not in git: documents/, chunks.json, embeddings.npy, feedback.jsonl, .env, .venv
 ## Stack
 
 Python 3.10, pypdf, pdfplumber, python-docx, sentence-transformers (`intfloat/multilingual-e5-small`),
-NumPy, Google Gemini API, FastAPI + uvicorn, pytest, React 19 + Vite (react-markdown, remark-gfm),
+NumPy, rank_bm25 (optional hybrid search), Google Gemini API, FastAPI + uvicorn, pytest,
+React 19 + Vite (react-markdown, remark-gfm),
 Streamlit.

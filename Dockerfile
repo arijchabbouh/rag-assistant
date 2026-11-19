@@ -42,6 +42,13 @@ USER user
 
 # The embedding model is downloaded now, during the build, not at every start.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('intfloat/multilingual-e5-small')"
+# Optional reranker for SEARCH_MODE=hybrid+rerank (off by default: about 3 s per question on a CPU).
+# docker build --build-arg WITH_RERANKER=1 ... adds the cross-encoder (about 0.5 GB) to the image.
+# Required for SEARCH_MODE=hybrid+rerank: HF_HUB_OFFLINE=1 below forbids downloading it at run time.
+ARG WITH_RERANKER=0
+RUN if [ "$WITH_RERANKER" = "1" ]; then \
+        python -c "from sentence_transformers import CrossEncoder; CrossEncoder('cross-encoder/mmarco-mMiniLMv2-L12-H384-v1')"; \
+    fi
 # ...and never again at run time
 ENV HF_HUB_OFFLINE=1
 
