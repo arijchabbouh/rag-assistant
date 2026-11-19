@@ -40,7 +40,7 @@
     "question": "Quel est le coefficient du cours de Lean Management dans l'option Qualité et Maintenance ?",
     "type": "direct",
     "must_contain": [
-      "re:coefficient\\D{0,25}\\b2\\b(?![.,]\\d)"
+      "re:coefficient[^\\d.\\n]{0,100}(?:\\([^)\\n]*\\)[^\\d.\\n]{0,40})?\\b2\\b(?![.,]\\d)(?!\\s*(?:h\\b|heures|semaines|%))"
     ],
     "must_cite": "PE_GSIL",
     "should_refuse": false,
@@ -51,16 +51,12 @@
       "page": 6,
       "excerpt": "….Q&M.2 (coefficient UE : 5) — Matière : Lean Management. Volume horaire : C.I 22,5 h ; total 22,5 h. Crédits/coefficient : 2. Évaluation : contrôle continu (projet), exam…"
     },
-    "note": "The chunk writes 'Crédits/coefficient : 2'."
+    "note": "The chunk writes 'Crédits/coefficient : 2'. Grid fix 2026-11-20: the old regex allowed 25 characters between 'coefficient' and '2'; real answers need 72 and 102 (with '(troisième année, semestre 5)'). Now: up to 100 characters without digits or periods, at most one parenthesis (digits allowed inside), then 2 not followed by a decimal or a unit."
   },
   {
     "question": "Quel est le pourcentage du contrôle continu pour un module organisé en cours intégrés classique ?",
     "type": "direct",
     "must_contain": [
-      [
-        "65 %",
-        "65%"
-      ],
       [
         "35 %",
         "35%"
@@ -74,7 +70,8 @@
       "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
       "page": 1,
       "excerpt": "…rganisés sous forme de cours intégrés : 65 % examen final et 35 % contrôle continu (80% DS, 20% Autres formes)  Modules organisés sous forme de cours intégrés dont le vo…"
-    }
+    },
+    "note": "Grid fix 2026-11-20: the question asks only for the continuous-assessment share; '65 %' (final exam) removed. Chunk 70: '65 % examen final et 35 % contrôle continu'."
   },
   {
     "question": "Combien de fois un élève ingénieur peut-il redoubler pendant sa scolarité ?",

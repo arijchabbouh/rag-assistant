@@ -82,3 +82,32 @@ def test_refusal_questions_have_no_answer_in_the_chunks():
     text = " ".join(c["text"] for c in json.loads((ROOT / "chunks.json").read_text(encoding="utf-8")))
     for word in ("cantine", "menu", "salaire", "météo"):
         assert not re.search(word, text, re.I), word
+
+
+# ------------------------------------------------------------------ grid fix 2026-11-20 (Lean Management)
+
+LEAN = next(i for i in ITEMS if "Lean Management" in i["question"])["must_contain"][0]
+
+
+@pytest.mark.parametrize("answer, found", [
+    # the two real answers (semantic, hybrid+rerank) and the chunk itself
+    ("Le coefficient du cours de Lean Management dans l'option Qualité & Maintenance est de 2 [1].", True),
+    ("Le coefficient du cours de Lean Management dans l'option Qualité & Maintenance (troisième année, "
+     "semestre 5) est de 2 [1].", True),
+    ("Crédits/coefficient : 2. Évaluation : contrôle continu (projet), examen.", True),
+    ("Son coefficient est de 2 [1].", True),
+    # another number next to it must not be accepted
+    ("Le coefficient est de 2,5 [1].", False),
+    ("Le coefficient est de 12.", False),
+    ("Le coefficient de l'UE est de 5 ; le cours dure 2 semaines.", False),
+    ("Le coefficient est de 3, et l'examen compte pour 2.", False),
+    ("Le coefficient (UE 5,5) est de 3, puis 2.", False),
+    ("Le coefficient est de 2 heures.", False),
+])
+def test_lean_management_regex(answer, found):
+    assert ea.fact_found(LEAN, answer) is found
+
+
+def test_continuous_assessment_expects_35_only():
+    item = next(i for i in ITEMS if i["question"].startswith("Quel est le pourcentage du contrôle continu"))
+    assert item["must_contain"] == [["35 %", "35%"]]
