@@ -12,3 +12,5 @@
 | 2026-11-15 | Eval v3: +10 fragmentary noisy questions (62) | 62 | 74% | 85% | 89% | 90% | 0.795 |
 | 2026-11-15 | Retry after refusal: rephrase with Gemini, search again once (generation only) | 62 | 74% | 85% | 89% | 90% | 0.795 |
 | 2026-11-15 | Rule 7: Source column only for several documents (generation only); sources grouped in the front | 62 | 74% | 85% | 89% | 90% | 0.795 |
+| 2026-11-19 | Step 1: BM25 + RRF hybrid search (stopwords, top-50 fusion), default stays semantic [search: semantic] | 62 | 74% | 85% | 89% | 90% | 0.795 |
+| 2026-11-19 | Step 1: BM25 + RRF hybrid search (stopwords, top-50 fusion), default stays semantic [search: hybrid] | 62 | 73% | 87% | 89% | 89% | 0.794 |

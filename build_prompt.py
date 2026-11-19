@@ -1,10 +1,12 @@
 import json
+import os
 import re
 import sys
 import unicodedata
 from collections import Counter
 
 import numpy as np
+from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
@@ -220,17 +222,97 @@ def wants_archive(question):
 
 # ---------------------------------------------------------------------- search
 
-def retrieve(question, k=None, fix=True, include_archive=None):
-    """Return the k chunks closest in meaning to the question (k chosen from the question if not given).
-    Chunks of archived documents are left out, unless the question asks about the past."""
+# ------------------------------------------------------------- keyword search (BM25)
+
+# Words and codes, in lowercase without accents. A code keeps its punctuation ("2.2", "isi6.panier", "22,5",
+# "10/20", "26-27") and also gives its parts ("isi6", "panier"), so "ISI6" alone still finds "ISI6.Panier".
+# Words of one letter are dropped (the "l" of "l'année").
+TOKEN = re.compile(r"[a-z0-9]+(?:[.,/\-][a-z0-9]+)*", re.IGNORECASE)
+
+# Function words (French and English, without accents). Kept, they make almost every chunk "match" the question
+# in BM25, so almost every French chunk gets two RRF scores and a chunk in another language only one.
+STOPWORDS = set("""
+de du des la le les un une et ou en au aux a ce ces cet cette se sa son ses mon ma mes ton ta tes leur leurs
+nos vos notre votre il elle ils elles on je tu nous vous me te lui y que qui quoi dont ne pas plus est sont
+etre avoir ai as avons avez ont fait faut peut pour par sur sous dans avec sans entre vers chez est-ce
+quel quelle quels quelles comment combien quand pourquoi ou si ca cela
+the of and or to in on at by for from with is are be an as it its this that which what when how do does
+""".split())
+
+
+def tokenize(text):
+    """Tokens for BM25: "Quelle est l'UE 2.2 du Génie ?" -> ["ue", "2.2", "genie"].
+    A word written in capitals is an acronym and is always kept: "SI" (Panier SI) is not the French "si"."""
+    tokens = []
+    for written in TOKEN.findall(strip_accents(text)):
+        token = written.lower()
+        if token in STOPWORDS and not (written.isupper() and len(written) >= 2):
+            continue
+        if len(token) >= 2:
+            tokens.append(token)
+        parts = re.split(r"[.,/\-]", token)
+        if len(parts) > 1:
+            tokens.extend(p for p in parts if len(p) >= 2 and p not in STOPWORDS)
+    return tokens
+
+
+BM25 = BM25Okapi([tokenize(c["text"]) for c in chunks])   # built once, when the module is loaded
+
+RRF_K = 60   # the usual constant of Reciprocal Rank Fusion: rank 1 is worth 1/61, rank 10 is worth 1/70
+# Only the top RRF_DEPTH of each ranking take part in the fusion: far down a ranking, the order means little,
+# and every chunk would otherwise get a small score from both rankings.
+RRF_DEPTH = 50
+
+
+def rrf(rankings, n, k=RRF_K):
+    """Reciprocal Rank Fusion of several rankings (lists of chunk indexes, best first) over n chunks:
+    score(chunk) = sum over the rankings that contain it of 1 / (k + rank), rank starting at 1."""
+    scores = np.zeros(n)
+    for ranking in rankings:
+        for rank, i in enumerate(ranking, start=1):
+            scores[i] += 1.0 / (k + rank)
+    return scores
+
+
+# ------------------------------------------------------------------- search modes
+
+SEARCH_MODES = ("semantic", "hybrid")
+DEFAULT_SEARCH_MODE = "semantic"
+SEARCH_MODE = os.environ.get("SEARCH_MODE", DEFAULT_SEARCH_MODE)
+if SEARCH_MODE not in SEARCH_MODES:
+    raise SystemExit(f"SEARCH_MODE={SEARCH_MODE!r}: use one of {', '.join(SEARCH_MODES)}")
+
+
+def search_scores(text, allowed, mode):
+    """One score per chunk (higher = better) for the search text. Chunks not allowed get -1."""
+    vec = model.encode(["query: " + text], normalize_embeddings=True)[0]
+    semantic = embeddings @ vec
+    if mode == "semantic":
+        scores = semantic.copy()
+    else:
+        ids = np.flatnonzero(allowed)
+        by_meaning = ids[np.argsort(semantic[ids])[::-1]]
+        keyword = BM25.get_scores(tokenize(text))
+        matched = ids[keyword[ids] > 0]                 # chunks sharing no word with the question get nothing
+        by_words = matched[np.argsort(keyword[matched])[::-1]]
+        scores = rrf([by_meaning[:RRF_DEPTH], by_words[:RRF_DEPTH]], len(chunks))
+    scores[~allowed] = -1.0     # lower than any real score: these chunks go last
+    return scores
+
+
+def retrieve(question, k=None, fix=True, include_archive=None, mode=None):
+    """Return the k chunks closest to the question (k chosen from the question if not given).
+    Chunks of archived documents are left out, unless the question asks about the past.
+    mode: "semantic" (embeddings only) or "hybrid" (embeddings + BM25, fused by RRF); default SEARCH_MODE."""
     if k is None:
         k = top_k_for(question)
     if include_archive is None:
         include_archive = wants_archive(question)
-    vec = model.encode(["query: " + expand(question, fix)], normalize_embeddings=True)[0]
-    scores = embeddings @ vec
-    if not include_archive:
-        scores[ARCHIVED] = -1.0     # lower than any real similarity: archived chunks go last
+    mode = mode or SEARCH_MODE
+    if mode not in SEARCH_MODES:
+        raise ValueError(f"unknown search mode {mode!r}")
+    allowed = np.ones(len(chunks), dtype=bool) if include_archive else ~ARCHIVED
+    scores = search_scores(expand(question, fix), allowed, mode)
     return [chunks[i] for i in np.argsort(scores)[::-1][:k]]
 
 
