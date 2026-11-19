@@ -70,10 +70,9 @@ def test_archives_go_last_unless_asked(mode):
     # Known regression (2026-11-19): "avant", "étaient", "anciennes" only say "in the past", but BM25 matches them
     # in the calendar; the brochure shares no word with the question ("spécialités", not "options"): rank 8 -> 10.
     pytest.param("hybrid", marks=pytest.mark.xfail(strict=True, reason="brochure at rank 10 in hybrid mode")),
-    # Same family (2026-11-20): the reranker puts the GSIL chunks that literally say "option" first and the
-    # brochure at rank 18; it does not read "anciennes ... avant 2026" as "the old situation".
-    pytest.param("hybrid+rerank", marks=[needs_reranker, pytest.mark.xfail(
-        strict=True, reason="brochure at rank 18 with the reranker")]),
+    # Fixed 2026-11-20: the reranker put the brochure at rank 18 (it read "options" literally); for a question
+    # about the past, hybrid+rerank now keeps the semantic order.
+    pytest.param("hybrid+rerank", marks=needs_reranker),
 ])
 def test_question_about_the_past_finds_the_archive(mode):
     top = bp.retrieve("quelles étaient les anciennes options avant 2026", mode=mode)
@@ -96,3 +95,11 @@ def test_default_mode_is_semantic_and_unknown_mode_is_refused():
     assert bp.DEFAULT_SEARCH_MODE == "semantic"
     with pytest.raises(ValueError):
         bp.retrieve("forum", mode="nope")
+
+
+def test_rerank_mode_skips_the_reranker_for_a_question_about_the_past(monkeypatch):
+    def must_not_run():
+        raise AssertionError("the reranker must not run for a question about the past")
+    monkeypatch.setattr(bp, "reranker", must_not_run)
+    question = "quelles étaient les anciennes options avant 2026"
+    assert bp.retrieve(question, mode="hybrid+rerank") == bp.retrieve(question, mode="semantic")

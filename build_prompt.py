@@ -334,6 +334,11 @@ def retrieve(question, k=None, fix=True, include_archive=None, mode=None):
     mode = mode or SEARCH_MODE
     if mode not in SEARCH_MODES:
         raise ValueError(f"unknown search mode {mode!r}")
+    if mode == "hybrid+rerank" and wants_archive(question):
+        # The reranker reads "options" literally and put the GSIL "Option : ..." chunks first: for "quelles étaient
+        # les anciennes options avant 2026" the 2017 brochure fell to rank 18. For a question about the past, the
+        # semantic order is kept (brochure at rank 8).
+        mode = "semantic"
     allowed = np.ones(len(chunks), dtype=bool) if include_archive else ~ARCHIVED
     scores = search_scores(expand(question, fix), allowed, mode)
     return [chunks[i] for i in np.argsort(scores)[::-1][:k]]
