@@ -80,3 +80,24 @@ Rank changes, hybrid -> hybrid+rerank:
 
 Outside the eval set: for "quelles étaient les anciennes options avant 2026" the 2017 brochure drops out of
 the 8 chunks in both new modes (semantic rank 8, hybrid 10, hybrid+rerank 18); kept as strict xfail tests.
+
+## Answer evaluation (2026-11-20, branch answer-eval)
+
+`python evaluate_answers.py --mode <mode>` runs the full pipeline (`followup.ask_with_context`, real Gemini calls,
+retry after refusal included) on the 30 questions of `eval_answers.json` (20 from `eval_questions.json`, 10 new;
+25 with an answer in the documents, 5 that must be refused). Automatic scores, to be checked by hand. Prompt rules
+unchanged. Time = wall time per question, Gemini included (it varies a lot: from 1 s to 43 s when a model falls back).
+
+| Mode | faits corrects | sources citées | refus corrects | faux refus | invention | temps moyen | appels Gemini / question | requêtes HTTP |
+|---|---|---|---|---|---|---|---|---|
+| semantic | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6.7 s | 1.50 | 48 |
+| hybrid+rerank | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6.0 s | 1.37 | 42 |
+
+Per type (facts correct, or refusals correct for a_refuser), semantic / hybrid+rerank: direct 7/9 / 7/9,
+paraphrase 7/8 / 8/8, noisy 5/6 / 5/6, archive 2/2 / 1/2, a_refuser 5/5 / 5/5.
+
+- "quelles étaient les anciennes options avant 2026": answered with the three 2017 specialities in semantic mode;
+  **refused end to end in hybrid+rerank** (the brochure is not among the 8 excerpts; 3 Gemini calls).
+- Known limits of the automatic check, seen while listing the doubtful answers (expectations NOT changed after
+  seeing the answers): the Lean Management regex allows only 25 characters between "coefficient" and "2", and
+  the question on the continuous-assessment percentage also requires "65 %" (the final-exam share).

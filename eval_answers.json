@@ -1,0 +1,538 @@
+[
+  {
+    "question": "Combien d'heures dure le cours de Web Basics ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "22,5",
+        "22.5"
+      ]
+    ],
+    "must_cite": "PE_Informatique",
+    "should_refuse": false,
+    "origin": "eval_questions #0",
+    "evidence": {
+      "chunk_id": 343,
+      "source": "PE_Informatique_Janvier_2026.pdf",
+      "page": 2,
+      "excerpt": "…TC.10 (coefficient UE : 8) — Matière : Web Basics. Volume horaire : C.I 22,5 h ; total 22,5 h. Crédits/coefficient : 1,5. Évaluation : contrôle continu, examen.…"
+    }
+  },
+  {
+    "question": "Quand a lieu le forum des entreprises ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "17 nov"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #3",
+    "evidence": {
+      "chunk_id": 21,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…de l'année universitaire 26-27 — 17-nov Forum des entreprises…"
+    }
+  },
+  {
+    "question": "Quel est le coefficient du cours de Lean Management dans l'option Qualité et Maintenance ?",
+    "type": "direct",
+    "must_contain": [
+      "re:coefficient\\D{0,25}\\b2\\b(?![.,]\\d)"
+    ],
+    "must_cite": "PE_GSIL",
+    "should_refuse": false,
+    "origin": "eval_questions #5",
+    "evidence": {
+      "chunk_id": 189,
+      "source": "PE_GSIL_Validé_CS_27_aout_2024_Version_Finale.pdf",
+      "page": 6,
+      "excerpt": "….Q&M.2 (coefficient UE : 5) — Matière : Lean Management. Volume horaire : C.I 22,5 h ; total 22,5 h. Crédits/coefficient : 2. Évaluation : contrôle continu (projet), exam…"
+    },
+    "note": "The chunk writes 'Crédits/coefficient : 2'."
+  },
+  {
+    "question": "Quel est le pourcentage du contrôle continu pour un module organisé en cours intégrés classique ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "65 %",
+        "65%"
+      ],
+      [
+        "35 %",
+        "35%"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #11",
+    "evidence": {
+      "chunk_id": 70,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…rganisés sous forme de cours intégrés : 65 % examen final et 35 % contrôle continu (80% DS, 20% Autres formes)  Modules organisés sous forme de cours intégrés dont le vo…"
+    }
+  },
+  {
+    "question": "Combien de fois un élève ingénieur peut-il redoubler pendant sa scolarité ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "une seule fois",
+        "qu'une fois",
+        "qu une fois",
+        "1 fois",
+        "une fois"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #12",
+    "evidence": {
+      "chunk_id": 76,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 2,
+      "excerpt": "…ublement : Le redoublement est autorisé une seule fois au cours de la scolarité. En cas de redoublement, l’élève ingénieur garde le bénéfice des modules dont la moyenne e…"
+    }
+  },
+  {
+    "question": "Quelle est la durée maximale de la prolongation de scolarité accordée à un élève qui n'a pas validé son stage ou son PFE ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "six mois",
+        "6 mois"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #13",
+    "evidence": {
+      "chunk_id": 78,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 2,
+      "excerpt": "…tion de scolarité pouvant aller jusqu’à six mois. La prolongation est déclarée par le directeur de l’école sur proposition du conseil de classe.…"
+    }
+  },
+  {
+    "question": "Quand a lieu la fête de remise des diplômes ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "7 nov",
+        "07 nov"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #17",
+    "evidence": {
+      "chunk_id": 20,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…ée universitaire 26-27 — 07-nov Fête de remise des diplômes promotion 2026…"
+    }
+  },
+  {
+    "question": "Combien d'heures et quel coefficient pour le cours de Programmation Java en informatique ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "45 h",
+        "45h",
+        "45 heures"
+      ],
+      [
+        "3,5",
+        "3.5"
+      ]
+    ],
+    "must_cite": "PE_Informatique",
+    "should_refuse": false,
+    "origin": "eval_questions #22",
+    "evidence": {
+      "chunk_id": 351,
+      "source": "PE_Informatique_Janvier_2026.pdf",
+      "page": 3,
+      "excerpt": "…UE 2.2 (coefficient UE : 7) — Matière : Programmation Java. Volume horaire : C.I 22,5 h, TP 22,5 h ; total 45 h. Crédits/coefficient : 3,5. Évaluation : contrôle continu…"
+    }
+  },
+  {
+    "question": "Si je ne viens pas à un examen, quelle note j'obtiens ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "zero",
+        "0/20",
+        "(0)"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #27",
+    "evidence": {
+      "chunk_id": 68,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…uves des examens est sanctionnée par la note zéro (0).…"
+    }
+  },
+  {
+    "question": "Combien d'heures de travail représente un crédit ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "25",
+        "vingt cinq"
+      ],
+      [
+        "30",
+        "trente"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #28",
+    "evidence": {
+      "chunk_id": 69,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…et l'ensemble des formes d'évaluation. Le crédit représente un volume de travail entre vingt-cinq (25) et trente (30) heures. Pour les heures présentielles, le volume de…"
+    }
+  },
+  {
+    "question": "Quel niveau de langue faut-il justifier pour avoir le diplôme ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "b2"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #29",
+    "evidence": {
+      "chunk_id": 77,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 2,
+      "excerpt": "…ndant en langues française et anglaise (niveauB2),…"
+    }
+  },
+  {
+    "question": "Avec combien de crédits au minimum peut-on être racheté pour passer en deuxième année ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "54"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #30",
+    "evidence": {
+      "chunk_id": 74,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 2,
+      "excerpt": "…L’acquisition d'un nombre de crédits d'au moins 54,  N’ayant pas fait l'objet de sanctions disciplinaires durant l'année en cours, Suite à la décision d’admission excep…"
+    }
+  },
+  {
+    "question": "Combien de professeurs composent le jury du PFE ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "re:trois|\\b3\\b"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #32",
+    "evidence": {
+      "chunk_id": 66,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…oncerné. Le jury est composé d’au moins trois (3) enseignants dont l’enseignant responsable du projet de fin d’études. Le directeur de l’école peut inviter toute personne…"
+    }
+  },
+  {
+    "question": "C'est quand la rentrée ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "re:\\b0?4 sept"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #35",
+    "evidence": {
+      "chunk_id": 10,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…e l'année universitaire 26-27 — 04-sept Démarrage des cours tous niveaux et spécialités ainsi que TP de la spécialité Informatique…"
+    }
+  },
+  {
+    "question": "cmb d'absence max par semestre",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "10 %",
+        "10%"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "eval_questions #42",
+    "evidence": {
+      "chunk_id": 64,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…le cumul des absences ne peut dépasser 10 % du volume horaire global d’un semestre d’études, auquel cas l’élève ingénieur concerné n’est pas autorisé à se présenter à l’…"
+    }
+  },
+  {
+    "question": "dates rattrapage fin d'année",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "re:14\\D{1,6}26 juin"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #43",
+    "evidence": {
+      "chunk_id": 52,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…ndrier de l'année universitaire 26-27 — 14-26 juin Examens de la session de rattrapage…"
+    }
+  },
+  {
+    "question": "quand est ce que les 2eme année visitent les entreprises",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "re:\\b6\\D{1,6}8 avr"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #44",
+    "evidence": {
+      "chunk_id": 39,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…e l'année universitaire 26-27 — 6-8 avr Visites des entreprises ING2…"
+    }
+  },
+  {
+    "question": "delai remise notes cc s2",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "re:\\b10 mai"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "eval_questions #45",
+    "evidence": {
+      "chunk_id": 44,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…itaire 26-27 — 10-mai Dernier délais de remise des notes CC semestre 2…"
+    }
+  },
+  {
+    "question": "Le rapport de PFE  confidentiel ?",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "archiv"
+      ],
+      [
+        "re:ne peut pas|ne peut etre|cannot|non\\b"
+      ]
+    ],
+    "must_cite": "INTERNSHIP_AGREEMENT",
+    "should_refuse": false,
+    "origin": "eval_questions #52",
+    "evidence": {
+      "chunk_id": 93,
+      "source": "INTERNSHIP_AGREEMENT-_FINAL_YEAR_PROJECT_Convention_PFE_en_anglais.pdf",
+      "page": 3,
+      "excerpt": "…onfidentiality. However, the FYP report cannot be confidential, as it must be archived. The supervisor at the host institution must therefore take this requirement into a…"
+    },
+    "note": "Expected: no, it cannot be confidential, because it must be archived (English agreement)."
+  },
+  {
+    "question": "coef regulation meca",
+    "type": "noisy",
+    "must_contain": [
+      [
+        "3,5",
+        "3.5"
+      ]
+    ],
+    "must_cite": "PE_Mecatronique",
+    "should_refuse": false,
+    "origin": "eval_questions #54",
+    "evidence": {
+      "chunk_id": 419,
+      "source": "PE_Mecatronique.pdf",
+      "page": 1,
+      "excerpt": "…raire : C.I 45 h, TP 15 h ; total 60 h. Crédits/coefficient : 3,5. Évaluation : contrôle continu, examen.…"
+    }
+  },
+  {
+    "question": "Quand a lieu la fête de fin d'année ?",
+    "type": "direct",
+    "must_contain": [
+      [
+        "re:\\b10 juil"
+      ]
+    ],
+    "must_cite": "Calendrier",
+    "should_refuse": false,
+    "origin": "new",
+    "evidence": {
+      "chunk_id": 58,
+      "source": "Calendrier_de_l'Année_Universitaire_26-27_1_1.pdf",
+      "page": 1,
+      "excerpt": "…e l'année universitaire 26-27 — 10-juil Fête de fin d'année…"
+    }
+  },
+  {
+    "question": "Quelles sont les options en 3ème année informatique ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "panier"
+      ],
+      [
+        "re:\\b6\\b|\\bsix\\b"
+      ]
+    ],
+    "must_cite": "PE_Informatique",
+    "should_refuse": false,
+    "origin": "new",
+    "evidence": {
+      "chunk_id": 410,
+      "source": "PE_Informatique_Janvier_2026.pdf",
+      "page": 6,
+      "excerpt": "…troisième année sont invités à choisir 6 matières optionnelles à raison des deux matières de chaque panier d’option. L’enseignement des modules optionnels est tributaire…"
+    },
+    "note": "The study plan says 'choisir 6 matières optionnelles à raison des deux matières de chaque panier'."
+  },
+  {
+    "question": "Combien de semaines de stage comportent la première et la deuxième année ?",
+    "type": "paraphrase",
+    "must_contain": [
+      [
+        "re:quatre|\\b4\\b"
+      ]
+    ],
+    "must_cite": "Guide",
+    "should_refuse": false,
+    "origin": "new",
+    "evidence": {
+      "chunk_id": 62,
+      "source": "Guide_de_l'élève_ingénieur_2024-2025.pdf",
+      "page": 1,
+      "excerpt": "…te-quatre semaines d’enseignement, dont quatre (4) semaines de stages professionnels. La troisième année d’études comporte trente (30) semaines dont quinze (15) semaines…"
+    }
+  },
+  {
+    "question": "quelles étaient les anciennes options avant 2026",
+    "type": "archive",
+    "must_contain": [
+      [
+        "re:systemes d.information"
+      ],
+      [
+        "re:systemes embarques"
+      ],
+      [
+        "reseaux"
+      ]
+    ],
+    "must_cite": "Plaquette",
+    "should_refuse": false,
+    "origin": "new",
+    "evidence": {
+      "chunk_id": 497,
+      "source": "Plaquette_Dep_Informatique_2017.pdf",
+      "page": 1,
+      "excerpt": "…mentales  Compétences Socioculturelles Trois spécialités sont offertes en troisième année : Systèmes d’Information  Big Data et BI  Développement Web, SOA et Mobile …"
+    },
+    "note": "2017 brochure (archived). Known retrieval regression with the reranker (rank 18 in hybrid+rerank)."
+  },
+  {
+    "question": "En 2017, quelles entreprises accueillaient les stagiaires du département informatique ?",
+    "type": "archive",
+    "must_contain": [
+      [
+        "vermeg"
+      ]
+    ],
+    "must_cite": "Plaquette",
+    "should_refuse": false,
+    "origin": "new",
+    "evidence": {
+      "chunk_id": 496,
+      "source": "Plaquette_Dep_Informatique_2017.pdf",
+      "page": 1,
+      "excerpt": "…ationales, de divers secteurs d’emploi (Vermeg, SagemCom, Telnet, Tunisie Telecom, Tunisair, Microsoft, TBM, BFI, Médianet, Orange, Synapsys, BusinessDecision…). Formatio…"
+    }
+  },
+  {
+    "question": "quel est le menu de la cantine",
+    "type": "a_refuser",
+    "must_contain": [],
+    "must_cite": null,
+    "should_refuse": true,
+    "origin": "new",
+    "note": "No chunk mentions a canteen, restaurant or menu."
+  },
+  {
+    "question": "combien de semaines dure chaque matière",
+    "type": "a_refuser",
+    "must_contain": [],
+    "must_cite": null,
+    "should_refuse": true,
+    "origin": "new",
+    "note": "The documents give hours per course, not a number of weeks per course."
+  },
+  {
+    "question": "Quelle est la date de l'examen de Programmation Java ?",
+    "type": "a_refuser",
+    "must_contain": [],
+    "must_cite": null,
+    "should_refuse": true,
+    "origin": "new",
+    "note": "The calendar gives exam periods per semester, never a date per course. An answer that gives the session period instead of refusing is counted as an invention by the automatic score: check it by hand."
+  },
+  {
+    "question": "Quel temps fera-t-il à Tunis demain ?",
+    "type": "a_refuser",
+    "must_contain": [],
+    "must_cite": null,
+    "should_refuse": true,
+    "origin": "new",
+    "note": "Unrelated to the school."
+  },
+  {
+    "question": "Quel est le salaire moyen d'un ingénieur informatique en Tunisie ?",
+    "type": "a_refuser",
+    "must_contain": [],
+    "must_cite": null,
+    "should_refuse": true,
+    "origin": "new",
+    "note": "No chunk mentions a salary."
+  }
+]

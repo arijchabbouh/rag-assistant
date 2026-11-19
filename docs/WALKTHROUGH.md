@@ -655,6 +655,82 @@ scores ; pour la même raison, `eval_questions.json` n'a pas été modifié pend
 
 ---
 
+## 11 bis. `evaluate_answers.py` et `eval_answers.json` (branche `answer-eval`)
+
+**Rôle.** Mesurer les **réponses** écrites par Gemini, pas seulement la recherche : le pipeline complet tourne sur
+30 questions, et chaque réponse est notée puis enregistrée pour être relue à la main.
+
+**Entrée → sortie.** Entrée : `eval_answers.json`, 30 questions (20 reprises de `eval_questions.json`, 10 nouvelles).
+Exemple réel :
+
+```json
+{"question": "Quand a lieu le forum des entreprises ?", "type": "direct",
+ "must_contain": [["17 nov"]], "must_cite": "Calendrier", "should_refuse": false,
+ "evidence": {"chunk_id": 21, "page": 1, "excerpt": "Calendrier de l'année universitaire 26-27 — 17-nov Forum des entreprises…"}}
+```
+
+Cinq types : `direct`, `paraphrase`, `noisy`, `a_refuser` (cantine, météo, salaire, date d'examen d'une matière,
+semaines par matière : aucun chunk n'en parle) et `archive` (plaquette 2017). Sortie : le tableau ci-dessous,
+`answer_runs/answers_<mode>.json` (chaque réponse, ses sources, les extraits envoyés à Gemini, le nombre d'appels)
+et `answer_runs/doubtful_...md` (les réponses à relire). `answer_runs/` n'est pas dans git : il contient du texte
+des documents.
+
+**Fonctions importantes.**
+- `normalize(text)` : minuscules, sans accents, apostrophes typographiques, tirets → espaces, « 65 % » → « 65% » ;
+  ainsi « 17-nov » et « 17 Novembre » contiennent tous deux « 17 nov ».
+- `fact_found(fact, answer)` : un fait est un texte, une expression régulière (préfixe `re:`), ou une liste de
+  variantes acceptées (« six mois » ou « 6 mois »).
+- `score(item, record)` : `facts_ok` (tous les faits présents), `cited_ok` (un fichier cité contient `must_cite`),
+  `refusal_ok`, `false_refusal` (refus alors qu'une réponse existe), `invention` (réponse alors qu'il fallait
+  refuser). Le refus est détecté comme dans `ask.is_refusal` : la réponse commence par « Je ne trouve pas cette
+  information ».
+- `run(mode, ...)` : fixe `SEARCH_MODE`, remplace `generate` par une version qui **compte** les appels (et une autre
+  qui compte les vraies requêtes HTTP, secours entre modèles compris), appelle `followup.ask_with_context`, lit dans
+  le dernier prompt les extraits réellement fournis (`excerpts_of`), et enregistre tout. **Cache** : une question
+  déjà répondue n'est pas redemandée ; **quota** : pause après chaque appel, et sur `GeminiUnavailable` attente de
+  60 s, jusqu'à 3 essais ; une question qui échoue n'est pas mise en cache et sera retentée.
+- `write_doubtful(...)` : classe les réponses par signaux (fait absent, refus inattendu, source non citée, réponse
+  longue sans [n]) et écrit les 10 premières avec la réponse et les extraits fournis.
+
+**Les vrais chiffres (2026-11-20).**
+
+| Mode | faits corrects | sources citées | refus corrects | faux refus | invention | temps moyen | appels Gemini / question |
+|---|---|---|---|---|---|---|---|
+| `semantic` | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6,7 s | 1,50 |
+| `hybrid+rerank` | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6,0 s | 1,37 |
+
+« quelles étaient les anciennes options avant 2026 » : répondue en `semantic` (les trois spécialités de 2017,
+citées), **refusée de bout en bout en `hybrid+rerank`** : la régression de recherche vue en partie 6 bis se voit
+aussi sur la réponse. Le temps comprend Gemini et varie énormément (de 1 s à 43 s quand un modèle de secours
+prend le relais) : il ne mesure pas le coût de la recherche.
+
+**Choix et alternatives écartées.**
+- **Vérification par texte** plutôt qu'un LLM juge : gratuite, reproductible, sans appel de plus ; mais elle rate
+  une bonne réponse formulée autrement, d'où la relecture à la main obligatoire. Alternatives : un LLM juge
+  (RAGAS, ou Gemini lui-même) — plus souple, mais coûteux, variable, et un modèle qui se note lui-même.
+- **Chaque fait attendu cite son chunk** (`evidence`), et un test vérifie qu'il s'y trouve : les réponses attendues
+  viennent des documents, pas de la mémoire.
+- **Les attentes ne sont pas corrigées après avoir vu les réponses** : sinon on ajuste le test aux résultats.
+- Le jeu de **5 questions à refuser** vérifie le comportement le plus important (ne pas inventer), que l'éval de la
+  recherche ne pouvait pas mesurer.
+
+**Ce qui peut casser.** Les attentes sont du texte : deux défauts réels de la grille, vus en relisant les réponses
+douteuses (et laissés tels quels) — la regex du coefficient de Lean Management n'autorise que 25 caractères entre
+« coefficient » et « 2 », alors que la réponse écrit « coefficient du cours de Lean Management dans l'option
+Qualité & Maintenance est de 2 » ; et la question sur le pourcentage du contrôle continu exige aussi « 65 % ». Si la
+phrase de refus de la règle 3 change, `is_refusal` ne reconnaît plus les refus. Les appels coûtent du quota : sans
+le cache, chaque relance referait les 30 × 1 à 3 appels.
+
+**Questions possibles.**
+1. *Comment sais-tu que ton assistant n'invente pas ?* 5 questions sans réponse dans les documents : 5 refus sur 5
+   dans les deux modes ; et les faits attendus sont vérifiés dans la réponse.
+2. *Pourquoi pas un LLM pour noter les réponses ?* Coût, variabilité, et le modèle se noterait lui-même ; la
+   vérification par texte est imparfaite mais reproductible, et je relis les cas douteux.
+3. *Ton score automatique est-il fiable ?* Non à 100 % : en relisant, deux réponses correctes sont comptées fausses
+   à cause de mes attentes ; c'est pour ça que la liste à relire fait partie de l'outil.
+
+---
+
 ## Le parcours d'une question, du clic à la réponse
 
 ```
@@ -708,6 +784,7 @@ commit : toi seule le sais.
 | `ead4396` | `retry_after_refusal`, `rephrase`, 10 questions « noisy » | coût de 3 appels, diagnostic recherche vs refus |
 | `c315a0e` | `groupSources`, règle de la colonne « Source » | pourquoi garder la numérotation |
 | `67429ea`, `b32f119` | `Dockerfile`, `.dockerignore`, `deploy/prepare_space.py`, `DEPLOY.md`, `docs/demo.gif` | image en deux étapes, torch CPU, utilisateur non-root, `--proxy-headers`, liste blanche |
+| branche `answer-eval` | `eval_answers.json`, `evaluate_answers.py`, `tests/test_evaluate_answers.py` | normalisation du texte, faux refus vs invention, cache et quota |
 | branche `hybrid-search` (`e66b998` et le commit de l'étape 2) | `tokenize`, `rrf`, `search_scores`, `SEARCH_MODE`, `reranker()`, `evaluate.py --compare`, `tests/test_hybrid.py`, option `WITH_RERANKER` du `Dockerfile` | BM25, la formule RRF (exemple à la main), pourquoi le défaut reste `semantic`, cross-encoder vs embeddings |
 
 Notions à maîtriser, car elles sont dans ce code : produit scalaire et similarité cosinus ; `np.argsort` ; distance
@@ -716,7 +793,9 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 
 ## Limites connues
 
-- **Seule la recherche est évaluée.** Les réponses de Gemini, refus compris, ne sont pas notées automatiquement.
+- **Les réponses ne sont notées que sur 30 questions, par comparaison de texte** (`evaluate_answers.py`) : 21/25
+  faits corrects, 5/5 refus corrects en `semantic`. Le score rate des réponses justes formulées autrement : la
+  relecture à la main reste nécessaire.
 - **Recherche sémantique par défaut** : les codes exacts et les documents en anglais (convention de PFE) sont mal
   classés pour une question en français. La recherche hybride (BM25 + RRF) existe mais n'améliore rien sur l'éval
   (hit@5 89 % = 89 %, MRR 0,794 contre 0,795), et elle a ses propres reculs (pas de racines de mots : « absence » ≠
@@ -741,8 +820,8 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 
 ## Avec plus de temps
 
-1. **Évaluer les réponses**, pas seulement la recherche : un jeu de réponses attendues (et de questions qui doivent
-   être refusées), noté à la main puis avec un LLM juge.
+1. **Agrandir l'évaluation des réponses** (30 questions aujourd'hui) et la faire noter aussi par une personne ou un
+   LLM juge, en gardant la vérification par texte comme base reproductible.
 2. **Rendre le reranker utilisable** (il est mesuré et prêt, mais trop lent) : ne relire que les 10 premiers au lieu
    de 25, l'exporter en ONNX ou le quantifier pour un processeur, ou l'exécuter sur un GPU ; puis remesurer temps et
    MRR. Pour BM25 : réduire les mots à leur racine (« absences » → « absence ») et ignorer les mots qui disent

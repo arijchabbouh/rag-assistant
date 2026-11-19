@@ -26,3 +26,6 @@ dist/
 
 # Hugging Face Space upload folder (deploy/prepare_space.py), contains chunks.json and embeddings.npy
 space_build/
+
+# answer evaluation runs (evaluate_answers.py): answers and excerpts of the school documents
+answer_runs/

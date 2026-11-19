@@ -98,6 +98,7 @@ python ask.py "quand est le forum des entreprises"
 python build_prompt.py "ta question"   # shows the retrieved chunks, writes prompt.txt, no API call
 python evaluate.py                     # retrieval scores, no API call
 python evaluate.py --compare           # the three search modes side by side (see Search modes)
+python evaluate_answers.py --mode semantic   # answers of the full pipeline, REAL Gemini calls (see Answer evaluation)
 ```
 
 ## HTTP API (FastAPI)
@@ -269,6 +270,22 @@ Design choices and the alternatives considered are in [DECISIONS.md](DECISIONS.m
 
 The test set is small: one question is about 2 points, so these numbers show a trend, not a guarantee.
 
+### Answer evaluation
+
+`evaluate_answers.py` runs the whole pipeline (search, Gemini, retry after a refusal) on the 30 questions of
+`eval_answers.json`: 25 with an answer in the documents (each expected fact quotes its chunk) and 5 that must be
+refused (canteen menu, weather, salary, exam date of one course, weeks per course). Results of 2026-11-20 (branch
+`answer-eval`; automatic, to be checked by hand):
+
+| Mode | facts correct | expected source cited | correct refusals | wrong refusals | inventions | mean time | Gemini calls / question |
+|---|---|---|---|---|---|---|---|
+| semantic | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6.7 s | 1.50 |
+| hybrid+rerank | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6.0 s | 1.37 |
+
+Answers and the excerpts given to Gemini are saved in `answer_runs/` (not in git: it contains document text);
+`--report semantic hybrid+rerank --doubtful 10` lists the answers to read by hand. Cached answers are reused, so
+a second report costs no API call.
+
 ### Search modes
 
 `SEARCH_MODE` (environment variable) chooses how chunks are found. Measured on the same 62 questions
@@ -301,7 +318,9 @@ The test set is small: one question is about 2 points, so these numbers show a t
 ## Known limits
 
 - **Answers can be wrong.** Always check the cited source.
-- **Only retrieval is evaluated.** The answers written by the LLM, including refusals, are not scored yet.
+- **Answers are scored automatically on 30 questions only** (`evaluate_answers.py`): facts present, source
+  cited, refusal correct. The check is text matching; it misses correct answers worded differently, so the
+  doubtful answers must be read by hand.
 - **Paraphrases are the weak spot:** 4 of 16 reworded questions never get the right chunk in the top 8.
 - **The retry after a refusal recovers only about half of the badly worded questions.** The model rewrites
   the question, the search runs again, the model answers again. On 2026-11-15 it recovered "PFE durée
@@ -368,6 +387,8 @@ embed_chunks.py        chunks.json -> embeddings.npy
 documents_status.json  actuel / archive for each document (edited by hand)
 
 evaluate.py            hit@k and MRR on eval_questions.json, appends to results.md
+evaluate_answers.py    answers of the full pipeline on eval_answers.json (real Gemini calls, cached)
+eval_answers.json      30 questions with expected facts, source and refusal, each fact quoting its chunk
 eval_questions.json    62 hand-written test questions
 add_question.py        helper to add a test question
 results.md             history of every measured change
@@ -394,7 +415,7 @@ docs/demo.gif          20 s demo at the top of this README
 docs/screenshot.png    screenshot of grouped sources
 .env.example           template for .env (the real .env is never committed)
 
-Not in git: documents/, chunks.json, embeddings.npy, feedback.jsonl, .env, .venv/,
+Not in git: documents/, chunks.json, embeddings.npy, feedback.jsonl, answer_runs/, .env, .venv/,
             frontend/node_modules/, frontend/dist/, space_build/
 ```
 
