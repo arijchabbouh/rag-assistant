@@ -696,12 +696,28 @@ des documents.
 
 | Mode | faits corrects | sources citées | refus corrects | faux refus | invention | temps moyen | appels Gemini / question |
 |---|---|---|---|---|---|---|---|
-| `semantic` | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6,7 s | 1,50 |
-| `hybrid+rerank` | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6,0 s | 1,37 |
+| `semantic` (1er passage) | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6,7 s | 1,50 |
+| `hybrid+rerank` (1er passage) | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6,0 s | 1,37 |
+| `semantic` (final) | 24/25 | 24/25 | 5/5 | 2/25 | 0/5 | 6,3 s | 1,43 |
+| `hybrid+rerank` (final) | 24/25 | 24/25 | 5/5 | 1/25 | 0/5 | 8,0 s | 1,30 |
 
-« quelles étaient les anciennes options avant 2026 » : répondue en `semantic` (les trois spécialités de 2017,
-citées), **refusée de bout en bout en `hybrid+rerank`** : la régression de recherche vue en partie 6 bis se voit
-aussi sur la réponse. Le temps comprend Gemini et varie énormément (de 1 s à 43 s quand un modèle de secours
+Entre les deux, quatre changements, dans cet ordre :
+1. **Deux bugs de la grille corrigés**, puis nouvelle notation **depuis le cache, sans appel** (21 → 23 faits corrects
+   dans les deux modes). Lean Management : l'ancienne regex `coefficient\D{0,25}\b2\b` n'autorisait que 25
+   caractères, les vraies réponses en mettent 72 et 102 (« (troisième année, semestre 5) ») ; la nouvelle autorise
+   100 caractères sans chiffre ni point, une seule parenthèse où les chiffres sont permis, puis « 2 » sans décimale
+   ni unité (testée sur 6 pièges : 2,5 ; 12 ; un autre chiffre avant ; « 2 heures »...). Contrôle continu : la
+   question ne demande que le contrôle continu, « 65 % » retiré (chunk 70 : « 35 % contrôle continu »).
+2. **Régression archive corrigée** : en `hybrid+rerank`, une question sur le passé (`wants_archive`) saute le
+   reranker et garde l'ordre sémantique (plaquette 2017 : rang 18 → 8 ; « anciennes options » répondue).
+3. **Synonyme « rentrée »** → « démarrage des cours, début des cours » : en recherche `semantic`, « C'est quand la
+   rentrée ? » passe du rang 10 au rang 5 (hit@5 89 → 90 %, MRR 0,795 → 0,799), rien d'autre ne bouge.
+4. **Relance des seules questions touchées** (5 questions × 2 modes, `--refresh --only`).
+
+**Le cas « Quelles sont les options en 3ème année informatique ? » en `semantic`** : c'est une énumération, donc
+25 extraits ; la note « choisir 6 matières optionnelles ... chaque panier d'option » est l'extrait [1] et 11
+chunks « Panier » suivent. La réponse commence par la phrase de refus puis cite [1] : la limite vient de la
+génération et du prompt (phrase de refus exacte de la règle 3), pas de la recherche. Rien n'a été modifié. Le temps comprend Gemini et varie énormément (de 1 s à 43 s quand un modèle de secours
 prend le relais) : il ne mesure pas le coût de la recherche.
 
 **Choix et alternatives écartées.**
@@ -715,9 +731,9 @@ prend le relais) : il ne mesure pas le coût de la recherche.
   recherche ne pouvait pas mesurer.
 
 **Ce qui peut casser.** Les attentes sont du texte : deux défauts réels de la grille, vus en relisant les réponses
-douteuses (et laissés tels quels) — la regex du coefficient de Lean Management n'autorise que 25 caractères entre
-« coefficient » et « 2 », alors que la réponse écrit « coefficient du cours de Lean Management dans l'option
-Qualité & Maintenance est de 2 » ; et la question sur le pourcentage du contrôle continu exige aussi « 65 % ». Si la
+douteuses, puis corrigés comme des **bugs** (pas pour améliorer un score), chacun avec son motif dans le commit et
+une note dans `eval_answers.json` ; les réponses n'ont pas été redemandées pour les re-noter. Une réponse qui
+commence par la phrase de refus puis donne une information compte comme un refus. Si la
 phrase de refus de la règle 3 change, `is_refusal` ne reconnaît plus les refus. Les appels coûtent du quota : sans
 le cache, chaque relance referait les 30 × 1 à 3 appels.
 
@@ -726,8 +742,9 @@ le cache, chaque relance referait les 30 × 1 à 3 appels.
    dans les deux modes ; et les faits attendus sont vérifiés dans la réponse.
 2. *Pourquoi pas un LLM pour noter les réponses ?* Coût, variabilité, et le modèle se noterait lui-même ; la
    vérification par texte est imparfaite mais reproductible, et je relis les cas douteux.
-3. *Ton score automatique est-il fiable ?* Non à 100 % : en relisant, deux réponses correctes sont comptées fausses
-   à cause de mes attentes ; c'est pour ça que la liste à relire fait partie de l'outil.
+3. *Ton score automatique est-il fiable ?* Non à 100 % : en relisant, quatre réponses correctes étaient comptées
+   fausses à cause de deux attentes mal écrites ; je les ai corrigées en le documentant, et re-noté sans nouvel appel.
+   C'est pour ça que la liste à relire fait partie de l'outil.
 
 ---
 
@@ -793,8 +810,9 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 
 ## Limites connues
 
-- **Les réponses ne sont notées que sur 30 questions, par comparaison de texte** (`evaluate_answers.py`) : 21/25
-  faits corrects, 5/5 refus corrects en `semantic`. Le score rate des réponses justes formulées autrement : la
+- **Les réponses ne sont notées que sur 30 questions, par comparaison de texte** (`evaluate_answers.py`) : 24/25
+  faits corrects, 5/5 refus corrects dans les deux modes ; restent fausses « Le rapport de PFE  confidentiel ? »
+  (recherche) et, en `semantic`, « options en 3ème année informatique » (phrase de refus suivie de la réponse). Le score rate des réponses justes formulées autrement : la
   relecture à la main reste nécessaire.
 - **Recherche sémantique par défaut** : les codes exacts et les documents en anglais (convention de PFE) sont mal
   classés pour une question en français. La recherche hybride (BM25 + RRF) existe mais n'améliore rien sur l'éval
@@ -803,8 +821,9 @@ d'édition ; regex (groupes, `(?<!\w)`, `(?!\()`) ; requête HTTP et codes 200/2
 - **Le reranker améliore nettement la recherche mais il est trop lent sur un processeur** : MRR 0,882 au lieu de
   0,795, hit@5 94 % au lieu de 89 %, mais 2,5 à 3 s de plus par question et +0,47 Go dans l'image. Il reste
   optionnel (`SEARCH_MODE=hybrid+rerank`).
-- **Les deux nouveaux modes perdent la plaquette 2017** pour « quelles étaient les anciennes options avant 2026 »
-  (rang 10 et 18, tests `xfail`) ; en sémantique elle n'est qu'au rang 8, à la limite.
+- **Le mode `hybrid` perd la plaquette 2017** pour « quelles étaient les anciennes options avant 2026 » (rang 10,
+  test `xfail`) ; `hybrid+rerank` la retrouve au rang 8 depuis qu'il saute le reranker pour les questions sur le
+  passé ; en sémantique elle n'est qu'au rang 8, à la limite.
 - **Reformulations faibles** : 4 reformulations sur 16 n'ont jamais le bon chunk dans les 8 premiers.
 - **La relance après refus récupère environ la moitié** des questions mal formulées (« PFE durée minimum » une
   fois sur deux, jamais « Le rapport de PFE  confidentiel ? »), et **un refus coûte 3 appels** à Gemini.

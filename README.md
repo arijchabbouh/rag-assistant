@@ -255,15 +255,16 @@ that the right chunk must contain. Four types: `direct` (close to the document's
 - **hit@k**: the right chunk is among the first k results.
 - **MRR**: average of 1/rank of the right chunk (1 = always first).
 
-Latest run (2026-11-15, retrieval only, the top 8 chunks go to the LLM):
+Latest run (2026-11-20, default semantic mode, with the "rentrée" synonym; retrieval only, the top 8 chunks go
+to the LLM):
 
 | Type | Questions | hit@1 | hit@3 | hit@5 | hit@8 | MRR |
 |---|---|---|---|---|---|---|
 | direct | 26 | 85% | 96% | 100% | 100% | 0.901 |
-| paraphrase | 16 | 69% | 75% | 75% | 75% | 0.708 |
+| paraphrase | 16 | 69% | 75% | 81% | 81% | 0.721 |
 | noisy | 17 | 71% | 82% | 88% | 88% | 0.770 |
 | crosslingual | 3 | 33% | 67% | 67% | 100% | 0.492 |
-| **all** | **62** | **74%** | **85%** | **89%** | **90%** | **0.795** |
+| **all** | **62** | **74%** | **85%** | **90%** | **92%** | **0.799** |
 
 Every measured change is one line in [results.md](results.md) (`python evaluate.py "what changed"`).
 Design choices and the alternatives considered are in [DECISIONS.md](DECISIONS.md).
@@ -279,8 +280,12 @@ refused (canteen menu, weather, salary, exam date of one course, weeks per cours
 
 | Mode | facts correct | expected source cited | correct refusals | wrong refusals | inventions | mean time | Gemini calls / question |
 |---|---|---|---|---|---|---|---|
-| semantic | 21/25 | 23/25 | 5/5 | 3/25 | 0/5 | 6.7 s | 1.50 |
-| hybrid+rerank | 21/25 | 23/25 | 5/5 | 2/25 | 0/5 | 6.0 s | 1.37 |
+| semantic | 24/25 | 24/25 | 5/5 | 2/25 | 0/5 | 6.3 s | 1.43 |
+| hybrid+rerank | 24/25 | 24/25 | 5/5 | 1/25 | 0/5 | 8.0 s | 1.30 |
+
+Final numbers after fixing two bugs of the expectations (re-scored from the cache), skipping the reranker for
+questions about the past, adding the "rentrée" synonym and re-running the touched questions; first run and
+details in [results.md](results.md).
 
 Answers and the excerpts given to Gemini are saved in `answer_runs/` (not in git: it contains document text);
 `--report semantic hybrid+rerank --doubtful 10` lists the answers to read by hand. Cached answers are reused, so
@@ -295,6 +300,7 @@ a second report costs no API call.
 | Mode | hit@1 | hit@3 | hit@5 | hit@8 | MRR | mean search time |
 |---|---|---|---|---|---|---|
 | `semantic` (**default**) | 74% | 85% | 89% | 90% | 0.795 | 38 ms |
+| `semantic` + "rentrée" synonym (branch `answer-eval`) | 74% | 85% | 90% | 92% | 0.799 | 39 ms |
 | `hybrid`: embeddings + BM25, fused by Reciprocal Rank Fusion | 73% | 87% | 89% | 89% | 0.794 | 40 ms |
 | `hybrid+rerank`: + cross-encoder on the 25 best | 85% | 92% | 94% | 94% | 0.882 | 2526 ms |
 

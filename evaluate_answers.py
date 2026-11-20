@@ -5,7 +5,8 @@ usage:
   python evaluate_answers.py --mode hybrid+rerank
   python evaluate_answers.py --report semantic hybrid+rerank [--markdown] [--doubtful 10]
                                                          scores from the cached answers only, no API call
-options: --pause 6 (seconds after each real call), --refresh (ask again even if cached), --only "text"
+options: --pause 6 (seconds after each real call), --refresh (ask again even if cached),
+         --only "text" (repeatable: only the questions containing one of the texts)
 
 Every answer is saved in answer_runs/answers_<mode>.json with the excerpts given to Gemini, for reading by hand.
 answer_runs/ is not in git: it contains text of the school documents.
@@ -117,7 +118,7 @@ def run(mode, items, pause, refresh, only):
     path, cache = load_cache(mode)
     for n, item in enumerate(items, 1):
         q = item["question"]
-        if only and only.lower() not in q.lower():
+        if only and not any(o.lower() in q.lower() for o in only):
             continue
         if q in cache and not refresh:
             print(f"[{n:2}/{len(items)}] cached   {q}")
@@ -262,7 +263,10 @@ def main(argv):
     value = lambda name, default: (args.pop(args.index(name) + 1), args.remove(name))[0] if name in args else default  # noqa: E731
     markdown, refresh = flag("--markdown"), flag("--refresh")
     doubtful_n = int(value("--doubtful", "0"))
-    pause, only = float(value("--pause", "6")), value("--only", None)
+    only = []
+    while "--only" in args:
+        only.append(value("--only", None))
+    pause = float(value("--pause", "6"))
     if "--report" in args:
         args.remove("--report")
         modes = args or ["semantic"]
