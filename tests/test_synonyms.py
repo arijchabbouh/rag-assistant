@@ -44,3 +44,14 @@ def test_prompt_tells_the_model_the_documents_wording():
     question = "quelles sont les options en 3ème année informatique ?"
     assert "Vocabulaire des documents pour cette question : panier d'option" in build_prompt(question, [])
     assert "Vocabulaire des documents" not in build_prompt("quand est le forum des entreprises ?", [])
+
+
+def test_rentree_adds_the_calendar_wording():
+    assert "démarrage des cours" in expand("C'est quand la rentrée ?")
+    assert "démarrage des cours" in expand("date de la rentree")          # typed without accent
+    assert "démarrage" not in expand("Quand reprennent les cours après les examens du S1 ?")
+
+
+def test_rentree_finds_the_first_day_of_classes():
+    top = retrieve("C'est quand la rentrée ?", mode="semantic")
+    assert any("Démarrage des cours tous niveaux" in c["text"] for c in top)

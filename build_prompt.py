@@ -46,6 +46,8 @@ ABBREVIATIONS = {
 # the question, these words are only added.
 SYNONYMS = {
     r"options?": "panier d'option, matières optionnelles",
+    # "C'est quand la rentrée ?": the calendar says "04-sept Démarrage des cours tous niveaux et spécialités"
+    r"rentrees?": "démarrage des cours, début des cours",
 }
 
 RULES = """Tu es un assistant qui répond aux questions des étudiants de l'École Nationale d'Ingénieurs de Carthage (ENICarthage).
