@@ -32,6 +32,9 @@ ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://
                    if o.strip()]
 # the React build (npm run build). Served at "/" when it exists; without it the API works alone (development).
 FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", "frontend/dist"))
+# 1 (default): answer through the LangGraph graph (graph.py); 0: the original followup.ask_with_context.
+# Both give the same answer and sources (tests/test_graph.py); the /ask response format is the same.
+USE_LANGGRAPH = os.environ.get("USE_LANGGRAPH", "1") == "1"
 FEEDBACK_FILE = Path(os.environ.get("FEEDBACK_FILE", "feedback.jsonl"))
 RATE_LIMIT = 20          # requests...
 RATE_WINDOW = 60.0       # ...per this many seconds, per client IP
@@ -72,8 +75,9 @@ async def lifespan(app):
     import ask            # its Gemini client has a timeout (ask.TIMEOUT_MS)
     import build_prompt
     import followup
+    import graph          # compiles the LangGraph graph once
 
-    pipeline.update(ask=ask, build_prompt=build_prompt, followup=followup, titles=load_titles())
+    pipeline.update(ask=ask, build_prompt=build_prompt, followup=followup, graph=graph, titles=load_titles())
     logger.info("Pipeline loaded: %d chunks, embeddings %s, %d document titles", len(build_prompt.chunks),
                 build_prompt.embeddings.shape, len(pipeline["titles"]))
     untitled = sorted({c["source"] for c in build_prompt.chunks} - set(pipeline["titles"]))
@@ -192,24 +196,27 @@ def health():
 
 @app.post("/ask", response_model=AskResponse, dependencies=[Depends(rate_limited)])
 def ask_endpoint(body: AskRequest):
-    bp, ask, followup = pipeline["build_prompt"], pipeline["ask"], pipeline["followup"]
+    ask, followup, graph = pipeline["ask"], pipeline["followup"], pipeline["graph"]
     titles = pipeline.get("titles", {})
     try:
-        answer, sources = followup.ask_with_context(body.question, body.previous or None)
+        if USE_LANGGRAPH:
+            answer, sources, corrected = graph.run(body.question, body.previous or None)
+        else:
+            answer, sources = followup.ask_with_context(body.question, body.previous or None)
+            corrected = graph.corrected_query(body.question)
     except ask.GeminiUnavailable as e:
         raise HTTPException(status_code=503, detail=e.user_message)
     except Exception:
-        logger.exception("ask_with_context failed for question %r", body.question)
+        logger.exception("answering failed for question %r (USE_LANGGRAPH=%s)", body.question, USE_LANGGRAPH)
         raise HTTPException(status_code=500, detail=INTERNAL_ERROR)
 
-    corrected = bp.correct(bp.normalize(body.question))
     numbers = cited_numbers(answer, len(sources))
     return AskResponse(
         answer=answer,
         sources=[Source(n=n, source=titles.get(c["source"], c["source"]), file=c["source"],
                         page=c["page"], text=c["text"])
                  for n, c in zip(numbers, sources)],
-        corrected_query=corrected if corrected != body.question else None,
+        corrected_query=corrected,
     )
 
 

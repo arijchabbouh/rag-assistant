@@ -193,3 +193,53 @@ def test_api_routes_keep_priority_over_the_page(client):
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/LOGO.jpg").headers["content-type"] == "image/jpeg"
     assert client.get("/no-such-file.js").status_code == 404
+
+
+# ------------------------------------------------------------------ LangGraph path vs original path
+
+def scripted(monkeypatch, replies):
+    """Gemini faked for both the first answer (followup.generate) and the retry (ask.generate)."""
+    queue = list(replies)
+
+    def fake(prompt, temperature=None):
+        reply = queue.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(api.pipeline["followup"], "generate", fake)
+    monkeypatch.setattr(api.pipeline["ask"], "generate", fake)
+
+
+@pytest.mark.parametrize("replies, previous", [
+    (["Le forum des entreprises a lieu le 17 novembre [1]."], None),
+    (["Je ne trouve pas cette information dans les documents fournis.", "Quand a lieu le forum ?", "Le 17 nov [1]."], None),
+    (["Je ne trouve pas cette information dans les documents fournis.", "Quand a lieu le forum ?",
+      "Je ne trouve pas cette information dans les documents fournis."], None),
+    (["La fête a lieu le 7 novembre [1]."], "quand est le forum des entreprises ?"),
+])
+def test_ask_same_response_with_and_without_langgraph(client, monkeypatch, replies, previous):
+    question = "QUAND EST LE FORUM DES ENTREPRISES ?" if previous is None else "et la fête de remise des diplômes ?"
+    responses = {}
+    for use_graph in (True, False):
+        monkeypatch.setattr(api, "USE_LANGGRAPH", use_graph)
+        scripted(monkeypatch, replies)
+        api.limiter.reset()
+        r = client.post("/ask", json={"question": question, "previous": previous})
+        assert r.status_code == 200
+        responses[use_graph] = r.json()
+    assert responses[True] == responses[False]
+    assert set(responses[True]) == {"answer", "sources", "corrected_query"}
+
+
+@pytest.mark.parametrize("use_graph", [True, False])
+def test_gemini_unavailable_is_503_on_both_paths(client, monkeypatch, use_graph):
+    monkeypatch.setattr(api, "USE_LANGGRAPH", use_graph)
+    scripted(monkeypatch, [api.pipeline["ask"].GeminiUnavailable(api.pipeline["ask"].LIMIT_MESSAGE)])
+    r = client.post("/ask", json={"question": "quand est le forum des entreprises ?"})
+    assert r.status_code == 503
+    assert r.json()["detail"] == api.pipeline["ask"].LIMIT_MESSAGE
+
+
+def test_langgraph_is_the_default():
+    assert os.environ.get("USE_LANGGRAPH", "1") != "1" or api.USE_LANGGRAPH is True

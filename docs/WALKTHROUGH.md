@@ -565,6 +565,48 @@ Redis : rien à installer, suffisant pour un seul processus. Page servie par l'A
 
 ---
 
+## 9 bis. `graph.py` (LangGraph, branche `langgraph`)
+
+**Rôle.** Le même pipeline que `followup.ask_with_context`, écrit comme un graphe LangGraph : chaque étape est un
+nœud, et les décisions (« refus ? », « reformulation utile ? ») sont des arêtes conditionnelles visibles.
+
+**Entrée → sortie.** `graph.run(question, previous)` → `(réponse, chunks cités, requête corrigée)`. Vrai appel
+(2026-11-20) : « Quand a lieu le forum des entreprises ? » → « Le forum des entreprises a lieu le 17 novembre [1] »,
+source le calendrier, page 1.
+
+**Fonctions importantes.**
+- `RAGState` (TypedDict) : `question`, `previous`, `selected`, `answer`, `retried`, `sources`, `corrected_query`,
+  plus `shown`, `first_answer`, `first_selected`, `retry_question`, nécessaires pour rendre **exactement** ce que
+  rend `ask_with_context` (par exemple garder le premier refus si la seconde tentative échoue).
+- Nœuds : `retrieve` (appelle `followup.select_chunks`), `generate` (appelle `followup.generate` pour la première
+  réponse et `ask.generate` pour la seconde, comme le code d'origine), `rephrase_and_retrieve` (appelle
+  `ask.retry_question`, `ask.retrieve`, `ask.retry_prompt_question`), `finalize` (appelle `ask.keep_refusal`,
+  `ask.cited_sources`, `corrected_query`).
+- Arêtes : `after_generate` (refus et pas encore réessayé → `rephrase_and_retrieve`, sinon `finalize`),
+  `after_rephrase` (nouvelle question → `generate`, sinon `finalize`).
+
+**Choix et alternatives écartées.** Pour que les nœuds **appellent** le code au lieu de le recopier, deux petites
+extractions sans changement de comportement : `followup.select_chunks()` et, dans `ask.py`, `retry_question()`,
+`retry_prompt_question()`, `keep_refusal()` ; `ask_with_context` et `retry_after_refusal` sont recomposées avec ces
+fonctions. Alternative écartée : réécrire le pipeline dans le graphe (deux copies de la même logique, qui finiraient
+par diverger). Le chemin d'origine reste disponible (`USE_LANGGRAPH=0`).
+
+**Ce qui peut casser.** Si l'on modifie `ask_with_context` sans modifier le graphe (ou l'inverse), les deux chemins
+divergent : `tests/test_graph.py` compare les deux dans 7 scénarios (réponse directe, relance réussie, second refus,
+reformulation identique, Gemini indisponible pendant la reformulation, pendant la seconde réponse, pour la première
+réponse), pour une question de suite et dans deux modes de recherche, y compris **les prompts envoyés à Gemini**.
+`GeminiUnavailable` traverse le graphe sans changer de type, donc l'API répond toujours 503.
+
+**Questions possibles.**
+1. *Qu'apporte LangGraph ici ?* Le déroulé est explicite et inspectable (nœuds, arêtes conditionnelles, état), ce qui
+   facilite l'ajout d'étapes (vérification de la réponse, outils) ; le résultat est identique, mesuré.
+2. *Comment prouves-tu que le graphe fait la même chose ?* Mêmes réponses, mêmes chunks et mêmes prompts, dans le même
+   ordre, que l'ancien chemin, avec un faux Gemini scripté et la vraie recherche.
+3. *Pourquoi garder l'ancien chemin ?* Pour revenir en arrière sans redéployer (`USE_LANGGRAPH=0`) et pour servir de
+   référence aux tests.
+
+---
+
 ## 10. `frontend/` (React + Vite)
 
 **Rôle.** L'interface de chat : question, réponse en Markdown (tableaux compris), citations cliquables, sources,

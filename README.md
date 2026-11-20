@@ -154,6 +154,18 @@ Tests (retrieval is real and needs `chunks.json` + `embeddings.npy`; Gemini is r
 python -m pytest -q
 ```
 
+## LangGraph (branch `langgraph`)
+
+`graph.py` runs the same pipeline as a LangGraph `StateGraph`: `retrieve` -> `generate` -> (refusal, first try)
+`rephrase_and_retrieve` -> `generate` -> `finalize`. Each node calls the existing functions
+(`followup.select_chunks`, `build_prompt`, `ask.generate`, `ask.retry_question`, `ask.cited_sources`...), so search
+modes, the archive bypass, follow-ups, model fallback and timeout are unchanged. `tests/test_graph.py` checks that
+the graph gives exactly what `followup.ask_with_context` gives (answer, cited chunks, and the same prompts sent to
+Gemini in the same order) in 7 scenarios, for a follow-up and in two search modes.
+
+`api.py` uses the graph by default (`USE_LANGGRAPH=1`); `USE_LANGGRAPH=0` uses `ask_with_context`; the `/ask` response
+is the same (tested). `langgraph` 1.2.24 brings `langsmith`, which sends nothing unless `LANGSMITH_TRACING` is set.
+
 ## Web interface (React)
 
 `frontend/` is a Vite + React app that calls the API. It never talks to Gemini directly.
@@ -378,6 +390,7 @@ a second report costs no API call.
 app.py                 Streamlit chat interface (older; the React one replaces it)
 frontend/              React interface (Vite): src/App.jsx, src/components/, src/styles.css, src/api.js
 api.py                 FastAPI: /ask, /health, /feedback (CORS, rate limit, error mapping)
+graph.py               the pipeline as a LangGraph graph (used by api.py unless USE_LANGGRAPH=0)
 tests/                 pytest: API (Gemini faked), model fallback, typo fixer, synonyms, hybrid search
 ask.py                 retrieval + Gemini call, model fallback, CLI entry point
 build_prompt.py        query clean-up, retrieval, enumeration/archive detection, prompt rules

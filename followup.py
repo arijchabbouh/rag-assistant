@@ -26,8 +26,9 @@ def merge(first, second, k):
     return merged[:k]
 
 
-def ask_with_context(question, previous=None):
-    """Like ask(), but a short follow-up is understood with the previous question of the student."""
+def select_chunks(question, previous=None):
+    """The chunks given to the LLM and the question text shown to it. A short follow-up is searched both alone and
+    with the previous question of the student. Returns (selected, shown)."""
     k = top_k_for(question)      # 8 normally, more for a "list them all" question
     if previous and is_follow_up(question):
         alone = retrieve(question, k)
@@ -38,7 +39,13 @@ def ask_with_context(question, previous=None):
     else:
         selected = retrieve(question, k)
         shown = question
+    return selected, shown
 
+
+def ask_with_context(question, previous=None):
+    """Like ask(), but a short follow-up is understood with the previous question of the student.
+    graph.py runs the same steps as a LangGraph graph."""
+    selected, shown = select_chunks(question, previous)
     answer = generate(build_prompt(shown, selected))
     answer, selected = retry_after_refusal(question, answer, selected, previous)
     return answer, cited_sources(answer, selected)

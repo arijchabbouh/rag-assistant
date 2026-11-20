@@ -137,15 +137,34 @@ def retry_after_refusal(question, answer, selected, previous=None):
     if not is_refusal(answer):
         return answer, selected
     try:
-        clear = rephrase(question, previous)
-        if clear.strip().lower() != question.strip().lower():
+        clear = retry_question(question, previous)
+        if clear is not None:
             retried = retrieve(clear)
-            answer2 = generate(build_prompt(f"{clear}\n(Question posée par l'étudiant : « {question} ».)", retried))
+            answer2 = generate(build_prompt(retry_prompt_question(clear, question), retried))
             if not is_refusal(answer2):
                 return answer2, retried
     except GeminiUnavailable:
         pass    # no second chance right now: keep the first refusal
-    return f"{answer.strip()}\n\n{REPHRASE_HINT}", selected
+    return keep_refusal(answer), selected
+
+
+# The steps of retry_after_refusal, also called one by one by the nodes of graph.py.
+
+def retry_question(question, previous=None):
+    """The rewritten question for the second try, or None when the rewrite is the same question (nothing new to
+    search). May raise GeminiUnavailable."""
+    clear = rephrase(question, previous)
+    return clear if clear.strip().lower() != question.strip().lower() else None
+
+
+def retry_prompt_question(clear, question):
+    """The question shown to the model for the second try: the rewrite, and what the student actually typed."""
+    return f"{clear}\n(Question posée par l'étudiant : « {question} ».)"
+
+
+def keep_refusal(answer):
+    """The final answer when the second try did not help: the first refusal and a hint."""
+    return f"{answer.strip()}\n\n{REPHRASE_HINT}"
 
 
 def ask(question):
