@@ -14,3 +14,6 @@ uvicorn==0.54.0
 # tests only
 pytest==9.2.0
 httpx==0.28.1
+# README images only (docs/make_graph_images.py)
+networkx==3.4.2
+matplotlib==3.10.9

@@ -192,6 +192,14 @@ flowchart LR
     C --> R
 ```
 
+What the graph looks like, drawn from the running Neo4j by `python docs/make_graph_images.py` (real nodes,
+nothing hand-drawn): the schema with the number of nodes per label, then a small real subgraph (Informatique
+semester 5: one tronc-commun UE, the panier SI, and the two passages that mention Big Data).
+
+![Graph schema: labels and relation types](docs/graph_schema.png)
+
+![Real subgraph: Informatique semester 5](docs/graph.png)
+
 1. **Graph** (`kg/load_graph.py`): the 341 course chunks of `chunks.json` are parsed back into
    `(Filiere)-[:A_SEMESTRE]->(Semestre)-[:CONTIENT_UE]->(UE)-[:CONTIENT]->(Matiere)`, options and paniers as
    `(Semestre)-[:A_OPTION]->(Option)-[:CONTIENT_UE]->(UE)`, plus `(Passage)-[:EXTRAIT_DE]->(Document)` and
@@ -595,6 +603,7 @@ mcp_server/server.py   MCP server: list_courses, get_course_info, get_ue, search
 agent/                 graph_agent.py (LangGraph agent), llm.py (Gemini, rate limit, retries), grounding.py
 eval/                  compare_configs.py (3 configurations), make_graph_questions.py, graph_questions.json,
                        RESULTS.md, results.json
+docs/                  make_graph_images.py draws graph.png and graph_schema.png from Neo4j (networkx, matplotlib)
 docker-compose.yml     neo4j + kg-loader + api: everything with one command
 TODO.md                planned fix of the Mécatronique UE 3.6* extraction
 pytest.ini             tests are in tests/ (test_tables.py at the root is a manual script)
