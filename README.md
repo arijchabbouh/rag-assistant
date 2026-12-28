@@ -166,6 +166,30 @@ Gemini in the same order) in 7 scenarios, for a follow-up and in two search mode
 `api.py` uses the graph by default (`USE_LANGGRAPH=1`); `USE_LANGGRAPH=0` uses `ask_with_context`; the `/ask` response
 is the same (tested). `langgraph` 1.2.24 brings `langsmith`, which sends nothing unless `LANGSMITH_TRACING` is set.
 
+## Knowledge graph (Neo4j, work in progress)
+
+`kg/load_graph.py` reads the course chunks of `chunks.json` back into a Neo4j graph (the extraction code is not
+changed): `(Filiere)-[:A_SEMESTRE]->(Semestre)-[:CONTIENT_UE]->(UE)-[:CONTIENT]->(Matiere)`, options and paniers as
+`(Semestre)-[:A_OPTION]->(Option)-[:CONTIENT_UE]->(UE)`, and `(Passage)-[:EXTRAIT_DE]->(Document)`,
+`(Passage)-[:MENTIONNE]->(Matiere)`. Loading uses `MERGE`, so running it twice gives the same graph.
+
+```powershell
+# NEO4J_PASSWORD in .env first (see .env.example)
+docker compose up -d --wait neo4j     # Neo4j 5.26 Community, browser on http://localhost:7474
+python -m kg.load_graph               # prints the node and relation counts
+```
+
+Known gaps of the graph (the data is missing or wrong in `chunks.json`, so it is not loaded):
+
+- **Mécatronique UE 3.6\*** has no name in the graph. The PDF splits it into 4 optional sub-units (Systèmes de
+  transmission, Commandes évoluées, Systèmes industriels, Electrotechnique avancée), but the extraction gives all
+  8 courses the first name. The RAG has the same error. See [TODO.md](TODO.md).
+- **Credits and coefficient** are one column in the PDFs, so one property (`credits_coefficient`); 7 courses have
+  it empty and it stays empty.
+- **Semester 6 (PFE) and internships** are not in the graph: those rows have no hours and no course structure.
+- **GS Infotroniques semester 5** exists in two versions in the PDF (pages 5 and 6, "appliqué pour AU 24-25" and
+  "AU 25-26"). The page decides the version (`VERSIONS` in `kg/load_graph.py`): two Semestre nodes.
+
 ## Web interface (React)
 
 `frontend/` is a Vite + React app that calls the API. It never talks to Gemini directly.
@@ -391,6 +415,9 @@ app.py                 Streamlit chat interface (older; the React one replaces i
 frontend/              React interface (Vite): src/App.jsx, src/components/, src/styles.css, src/api.js
 api.py                 FastAPI: /ask, /health, /feedback (CORS, rate limit, error mapping)
 graph.py               the pipeline as a LangGraph graph (used by api.py unless USE_LANGGRAPH=0)
+kg/load_graph.py       chunks.json -> Neo4j knowledge graph (courses, UEs, semesters, programs, passages)
+docker-compose.yml     Neo4j service for the knowledge graph
+pytest.ini             tests are in tests/ (test_tables.py at the root is a manual script)
 tests/                 pytest: API (Gemini faked), model fallback, typo fixer, synonyms, hybrid search
 ask.py                 retrieval + Gemini call, model fallback, CLI entry point
 build_prompt.py        query clean-up, retrieval, enumeration/archive detection, prompt rules
