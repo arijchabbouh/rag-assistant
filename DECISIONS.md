@@ -139,6 +139,62 @@ the same document. Now:
   in the cells (the "Filière" column already tells the rows apart): allowed by the rule.
 Alternative: deduplicate in the API (would change the [n] numbering that the answer text relies on).
 
+## GraphRAG agent: knowledge graph (2026-12-28)
+
+**The graph is parsed from chunks.json, not from the PDFs.** One extraction, so the graph and the RAG cannot
+disagree, and the graph's passage ids are the retriever's chunk ids. Alternative rejected: return structured records
+from `study_plan_chunks()` (touches the extraction, risk of changing the RAG). Guard: a test checks that 341 of 341
+course chunks parse.
+
+**Folder `kg/`, not `graph/`.** A `graph/` package would shadow `graph.py` (the LangGraph pipeline): Python imports a
+package before a module of the same name, and `import graph` in `api.py` would break.
+
+**One Matiere node per (program, semester, UE, name); one UE per (program, semester, code).** The same course name
+has different hours or credits in different programs. Cross-program lookup uses the indexed `nom` property.
+Alternative rejected: one shared Matiere node (it would hold conflicting facts).
+
+**Options and paniers are `Option` nodes between Semestre and UE** (`type` = "option" for GSIL, "panier" for
+Informatique, read from the UE code "UE* ISI6.Panier SI").
+
+**Two versions of GS Infotroniques semester 5** (PDF pages 5 and 6, "appliqué pour AU 24-25" / "AU 25-26"): the chunk
+text does not say which, the page does. A 2-line mapping in `kg/load_graph.py` quotes the PDF headings; one Semestre
+node per version (`applique_pour`). Alternative rejected: keep only the latest (loses data the PDF still contains).
+
+**Mécatronique UE 3.6\*: code only, no name.** The extraction gives all 8 courses the name of the first of 4
+optional sub-units (wrong for 6 of them, also in the RAG). Fix planned in `TODO.md`, as a separate commit with the
+retrieval evaluation before and after.
+
+**Blank cells stay absent (null), never 0; credits and coefficient stay one property** (one column in the PDFs).
+Footnote marks in hour cells ("90*") are dropped from the number; the passage text keeps them.
+
+**Idempotent loading:** `MERGE` on `id` plus a uniqueness constraint per label; `SET n += props` removes a property
+whose new value is null. `--reset` wipes the database for a clean reload.
+
+## GraphRAG agent: MCP server (2026-12-28)
+
+**Official `mcp` SDK 2.3 (`MCPServer`), stdio transport.** The agent starts the server as a subprocess. Alternative
+rejected: Streamable HTTP as a separate service (one more container and port for one client). Cost: the subprocess
+loads the embedding model a second time in the API container (memory).
+
+**Errors are returned as `{"error": ...}` with the valid choices** (programs, semesters, options, close course
+names), not raised: the LLM reads the message and can correct its call.
+
+**Course lookup by name in 4 steps:** exact name (uses the `Matiere.nom` index), same name without accents/case,
+names containing the text, otherwise up to 5 close names (difflib). At most 10 matches are returned.
+
+**Program matching by words:** every meaningful word of the input must start a word of the program's name or id
+("génie informatique" → informatique, "logistique" → gsil); "info" is ambiguous and gives the two candidates.
+
+**`search_documents` imports `build_prompt` on first call** with stdout redirected to stderr: in stdio transport,
+stdout carries the MCP messages, a stray print would break the protocol.
+
+**The xfailed test** (`tests/test_hybrid.py`, "brochure at rank 10 in hybrid mode") predates this work and is about
+the hybrid retrieval mode; it is not related to the graph.
+
+**Network note:** on 2026-12-28 huggingface.co reset connections; `SentenceTransformer` checks the hub on load, so
+the retriever failed to import. `HF_HUB_OFFLINE=1` (already set in the Dockerfile) reads the cached model; the tests
+of this work were run with it.
+
 ## Known weaknesses, not fixed yet
 
 - A "list everything" question sees 25 chunks: "quelles sont toutes les dates du calendrier" returns 25

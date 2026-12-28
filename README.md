@@ -190,6 +190,43 @@ Known gaps of the graph (the data is missing or wrong in `chunks.json`, so it is
 - **GS Infotroniques semester 5** exists in two versions in the PDF (pages 5 and 6, "appliqué pour AU 24-25" and
   "AU 25-26"). The page decides the version (`VERSIONS` in `kg/load_graph.py`): two Semestre nodes.
 
+## MCP server
+
+`mcp_server/server.py` exposes the graph and the existing document search as 4 MCP tools (official `mcp` SDK 2.3,
+`MCPServer`, stdio transport). Each result is JSON with its source ids: graph node ids and passage ids (= chunk ids).
+A wrong input gives `{"error": "...", ...}` with the valid choices, never an exception.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `list_courses` | `filiere` (id, name or words: "gsil", "génie informatique"), `semestre` (1 to 5), `option` (optional: "Logistique", "Panier SI") | the courses of the semester (one list per plan version), with UE, option, credits, total hours, node and passage ids |
+| `get_course_info` | `matiere` (exact name, or the same without accents/case, or part of it) | every matching course in every program: hours (C.I, TD, Pr/TD, Projet, TP, total), credits, evaluation, UE, option, ids |
+| `get_ue` | `matiere` | the UE containing the course (code, name and coefficient when known) and all its courses |
+| `search_documents` | `question`, `k` (1 to 20, default 5) | the k passages of the existing retriever (`build_prompt.retrieve`), with `passage_id`, document, page, text |
+
+Run it alone (an MCP client normally starts it itself):
+
+```powershell
+python -m mcp_server.server            # waits for MCP messages on stdin; Ctrl+C to stop
+```
+
+Connect it to an MCP client: the client starts the command above. For example the MCP Inspector (Node.js), or
+any client configured with a JSON entry like this one (Claude Desktop's `claude_desktop_config.json` uses this format):
+
+```powershell
+npx @modelcontextprotocol/inspector .venv\Scripts\python.exe -m mcp_server.server
+```
+
+```json
+{"mcpServers": {"enicarthage": {
+  "command": "C:\\path\\to\\rag-assistant\\.venv\\Scripts\\python.exe",
+  "args": ["-m", "mcp_server.server"],
+  "cwd": "C:\\path\\to\\rag-assistant"}}}
+```
+
+Neo4j must be running and `NEO4J_PASSWORD` set in `.env`. `search_documents` loads the embedding model on its first
+call (a few seconds). Offline (no access to huggingface.co), set `HF_HUB_OFFLINE=1`: the model is then read from the
+local cache.
+
 ## Web interface (React)
 
 `frontend/` is a Vite + React app that calls the API. It never talks to Gemini directly.
