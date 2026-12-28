@@ -1,6 +1,6 @@
 # ENICarthage GraphRAG Agent: final report
 
-Branch `graphrag-agent` (6 commits on top of `langgraph`). Every number below comes from a real run on 2026-12-28;
+Branch `graphrag-agent` (9 commits on top of `langgraph`), merged into `main` and pushed to GitHub. Every number below comes from a real run on 2026-12-28;
 the command is given next to it.
 
 ## 1. What was built
@@ -144,7 +144,7 @@ Français :
 - **`.env`**: I added `NEO4J_URI`, `NEO4J_USER` and a random 24-character `NEO4J_PASSWORD` (never printed, gitignored).
 - **Tests were run with `HF_HUB_OFFLINE=1`** because of the same network problem (the model is in the local cache).
 - **`TODO.md`**: the Mécatronique UE 3.6* fix, to do as a separate commit with the retrieval evaluation before/after.
-- The branch is local only (not pushed).
+- `main` and `graphrag-agent` are pushed to https://github.com/arijchabbouh/rag-assistant (public).
 
 ## 6. Demo in 2 minutes
 

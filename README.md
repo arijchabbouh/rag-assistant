@@ -615,7 +615,7 @@ mcp_server/server.py   MCP server: list_courses, get_course_info, get_ue, search
 agent/                 graph_agent.py (LangGraph agent), llm.py (Gemini, rate limit, retries), grounding.py
 eval/                  compare_configs.py (3 configurations), make_graph_questions.py, graph_questions.json,
                        RESULTS.md, results.json
-docs/                  make_graph_images.py draws graph.png and graph_schema.png from Neo4j (networkx, matplotlib)
+docs/make_graph_images.py  draws docs/graph.png and docs/graph_schema.png from Neo4j (networkx, matplotlib)
 docker-compose.yml     neo4j + kg-loader + api: everything with one command
 TODO.md                planned fix of the Mécatronique UE 3.6* extraction
 pytest.ini             tests are in tests/ (test_tables.py at the root is a manual script)
