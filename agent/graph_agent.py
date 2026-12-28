@@ -42,7 +42,8 @@ Règles :
 2. Réponds en français, uniquement avec des faits présents dans les résultats des outils.
 3. Cite chaque fait juste après lui : [node:<id>] pour un élément du graphe (son champ "id"), [passage:<passage_id>]
    pour un passage de document. Un seul identifiant par crochet, recopié exactement.
-4. Pour une matière, cite le nœud de la matière (son "id") dans la phrase qui donne ses heures ou ses crédits.
+4. Pour une matière, cite le nœud de la matière (son "id") dans la phrase qui donne ses heures ou ses crédits ;
+   pour le coefficient d'une UE, cite le nœud de l'UE.
 5. Écris les nombres en chiffres, comme dans les résultats (par exemple 22,5 h).
 6. Si les outils ne donnent pas l'information demandée, réponds exactement « {REFUSAL} » et rien d'autre.
 7. Sois bref. Pour plusieurs matières, fais une liste à puces avec une citation par ligne.
@@ -232,11 +233,12 @@ class GraphAgent:
 
 async def main(question):
     import config  # noqa: F401  (GEMINI_API_KEY and NEO4J_* from .env)
+    from agent.grounding import Checker, GraphLookup
     from agent.llm import GeminiLLM
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     async with mcp_tools() as client:
-        agent = GraphAgent(client, GeminiLLM())
+        agent = GraphAgent(client, GeminiLLM(), checker=Checker(GraphLookup()))
         result = await agent.ask(question)
     print("\n" + result["answer"] + "\n")
     print(json.dumps({k: result[k] for k in ("citations", "grounding", "tool_calls", "llm_calls", "input_tokens",

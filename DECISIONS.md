@@ -222,6 +222,32 @@ like the RAG's refusal, so `evaluate_answers.is_refusal` recognises both. An emp
 **The MCP server runs as a stdio subprocess of the agent, one per agent process.** It receives only the variables
 it needs (NEO4J_*, HF_*, SEARCH_MODE): by default the SDK starts it with a minimal environment.
 
+## GraphRAG agent: grounding check (2026-12-28)
+
+**What is checked:** every `[node:id]` exists in Neo4j; every `[passage:id]` was returned by a tool in this
+conversation (the model cannot cite a passage it never saw); every number of hours ("45 h") or credits/coefficient
+("3 crédits", "coefficient : 6") in a sentence is a value of a source cited in that sentence (or on its line): hours
+and credits of a cited course, coefficient of a cited UE, any number of a cited passage's text; and an answer that is
+not the refusal cites at least one source. Alternative rejected: an LLM judge of faithfulness (one more paid call per
+answer, not deterministic, harder to test).
+
+**A node only has to exist in the graph, not to have been returned by a tool.** Node ids are long and specific
+(`informatique/s2/ue-tc-8/...`); an id that exists is almost certainly copied from a tool result, and the number check
+still ties each number to that node's real values. A passage, whose id is a bare number, must have been returned.
+
+**Numbers without a unit are not checked** (table cells, "8 matières"): their meaning is unknown, so a check would be
+a guess. Sums are not supported: "135 h for the semester" is not a property of any node and fails the check.
+Known limit, listed in the README.
+
+**On failure: one retry with the failures as feedback, then the refusal.** The feedback names each bad citation or
+number, so the model can fix it. A second failure returns "Je ne trouve pas cette information dans les documents
+officiels." rather than an answer with an unverified fact.
+
+**Neo4j unreachable during the check = failure** (the answer cannot be verified, so it is not returned as verified).
+
+**Failures are logged** with the `agent.grounding` logger and as one JSON line each in `logs/grounding_failures.jsonl`
+(not in git: answers contain the students' questions).
+
 ## Known weaknesses, not fixed yet
 
 - A "list everything" question sees 25 chunks: "quelles sont toutes les dates du calendrier" returns 25

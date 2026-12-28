@@ -29,3 +29,6 @@ space_build/
 
 # answer evaluation runs (evaluate_answers.py): answers and excerpts of the school documents
 answer_runs/
+
+# grounding failures of the agent (agent/grounding.py): answers, may contain questions
+logs/
