@@ -299,6 +299,47 @@ timed out all day (the Dockerfile downloads the embedding model at build time). 
 **`/agent/ask` returns answer, citations, grounding status (verified / failed_then_refused / not_checked), latency,
 tokens, Gemini calls and tool calls.** `/ask` is unchanged (its tests pass unchanged).
 
+## GraphRAG agent: archive filter fix (2026-12-28, after the first evaluation)
+
+**Diagnosis, corrected.** The first evaluation blamed both archive refusals on the archive filter. Checked one by one:
+- "En 2017, quelles entreprises..." : real filter bug. The agent's query "... stagiaires ... 2017" lost the "en 2017"
+  that `build_prompt.wants_archive` looks for, so the 2017 brochure was never searched.
+- "quelles étaient les anciennes options avant 2026" : the agent's query does trigger the filter; the brochure was
+  just not in its top 5. The RAG finds it at rank 8 with the student's words and k = 8.
+
+**The agent passes the student's original question to `search_documents` (`student_question`), hidden from the
+model.** The tool uses it for the archive filter (archive if the student's question OR the query asks about the past)
+and for k, chosen like the RAG (`top_k_for`: 8, or 25 for "all the..."), so `MAX_K` goes from 20 to 25. The argument
+is filled by `run_tools` from the state, not by Gemini: the model could forget it or reword it too.
+Alternative rejected: asking the model in the prompt to keep the date words in its query (not enforceable).
+Regression tests: `test_search_documents_archive_filter_reads_the_students_question`,
+`test_search_documents_default_k_follows_the_rag`, `test_search_documents_gets_the_students_question_hidden_from_the_model`.
+
+**UE coefficient vs course coefficient: fixed in the data the model sees, plus one prompt rule.** `get_ue` returned the
+UE's coefficient under the key `coefficient`, next to each course's `credits_coefficient`; the model gave the UE value
+(5, 7) for two course questions. The key is now `coefficient_ue`, the tool docstrings say which is which, and rule 5
+of the system prompt says a course's coefficient is its `credits_coefficient`. The grounding check cannot catch this
+(the number is a real property of a cited node). Alternative rejected: removing the UE coefficient (it is real data
+and answers "quel est le coefficient de l'UE ...").
+
+**`run_query` reports "graph unavailable" only for connection and authentication errors** (`ServiceUnavailable`,
+`SessionExpired`, `AuthError`). Before, any neo4j error, including a Cypher mistake, became "Neo4j n'est pas
+joignable", which hid bugs. Changed after the rerun had started; it only affects error paths, and no tool error
+occurred in the rerun.
+
+**Rerun:** `python -m eval.compare_configs --configs graph_only graph_rag --refresh`; rag_only reused from its cache
+(its code did not change). The report now prints when the answers were produced. Result for graph_rag: 88% → 90%
+overall, 80% → 87% on the existing questions, but 100% → 95% on the graph questions and 3 206 → 3 637 tokens per
+answer. Fixed: the 2017 question, both coefficient questions, the PFE confidentiality question. New errors: forum and
+rentrée (the model added "ENICarthage" to its query; the 8 passages became regulation articles), GSIL options
+(answered from the regulation's wording instead of the graph's). The first run's results: `eval/results_before_fix.json`.
+
+**Tried and not shipped: also retrieving with the student's words and merging the passages.** It targets 3 of the 4
+remaining existing-question errors. The rerun stopped after 15 questions on the daily free-tier quota (429
+RESOURCE_EXHAUSTED): the forum question was answered, the rentrée question still refused. 15 questions are not a
+measurement, and every published number must match the committed code, so the change was reverted and the published
+numbers are those of the complete rerun above. Next step when the quota allows: apply it and rerun graph_rag.
+
 ## Known weaknesses, not fixed yet
 
 - A "list everything" question sees 25 chunks: "quelles sont toutes les dates du calendrier" returns 25

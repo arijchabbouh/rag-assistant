@@ -241,44 +241,66 @@ The agent and its MCP subprocess start on the first `/agent/ask` call.
 
 ### Results
 
-Measured on 2026-12-28 with `python -m eval.compare_configs` (real Gemini calls, answers between 21:36 and 22:04,
-models `gemini-3.1-flash-lite` then `gemini-3.5-flash` as fallback, retrieval mode `semantic`): 50 questions = the 30
-of `eval_answers.json` (5 to refuse) + 20 graph questions generated from the graph (`eval/graph_questions.json`,
-expected answers computed by Cypher, 5 trick questions). Full table and method: [eval/RESULTS.md](eval/RESULTS.md).
+Measured on 2026-12-28 with real Gemini calls (models `gemini-3.1-flash-lite` then `gemini-3.5-flash` as fallback,
+retrieval mode `semantic`): 50 questions = the 30 of `eval_answers.json` (5 to refuse) + 20 graph questions generated
+from the graph (`eval/graph_questions.json`, expected answers computed by Cypher, 5 trick questions). Full table and
+method: [eval/RESULTS.md](eval/RESULTS.md).
+
+Commands: `python -m eval.compare_configs` (first run, all three configurations, answers 21:36 to 22:04), then, after
+the archive-filter fix, `python -m eval.compare_configs --configs graph_only graph_rag --refresh` (both agent
+configurations re-asked from scratch, answers 23:07 to 23:21; rag_only did not change, so its cached answers of the
+first run are reused). The first run's table is kept in `eval/results_before_fix.json`.
 
 | Metric | rag_only | graph_only | graph_rag |
 |---|---|---|---|
 | Questions answered (of 50) | 50 | 50 | 50 |
-| Correct, all questions | 86% | 52% | 88% |
-| Correct, 30 existing questions | 97% | 20% | 80% |
-| Correct, 20 graph questions | 70% | 100% | 100% |
-| Expected names found (7 list questions, recall) | 93% | 100% | 100% |
-| Grounding rate (verified ids and numbers) | 100% of 91 | 100% of 121 | 100% of 145 |
+| Correct, all questions | 86% | 56% | 90% |
+| Correct, 30 existing questions | 97% | 27% | 87% |
+| Correct, 20 graph questions | 70% | 100% | 95% |
+| Expected names found (7 list questions, recall) | 93% | 100% | 95% |
+| Grounding rate (verified ids and numbers) | 100% of 91 | 100% of 112 | 100% of 135 |
 | Answers with every check verified | 100% | 100% | 100% |
 | Refusal correct (10 questions to refuse) | 100% | 100% | 100% |
 | False refusals (40 answerable questions) | 5% | 52% | 8% |
-| Average latency per answer | 3.6 s | 12.3 s | 14.1 s |
-| Average tokens per answer (input + output) | 2 487 | 1 977 | 3 206 |
-| Average Gemini calls per answer | 1.4 | 1.7 | 2.1 |
+| Average latency per answer | 3.6 s | 7.7 s | 9.8 s |
+| Average tokens per answer (input + output) | 2 487 | 2 057 | 3 637 |
+| Average Gemini calls per answer | 1.4 | 1.6 | 2.0 |
+
+**Before / after the fix (graph_rag):** correct on all questions 88% → 90%, on the 30 existing questions 80% → 87%,
+on the 20 graph questions 100% → **95% (worse)**, list recall 100% → **95% (worse)**, tokens per answer 3 206 →
+**3 637 (worse: 8 passages per search instead of 5)**, false refusals 8% → 8%, latency 14.1 s → 9.8 s (not caused
+by the fix: Gemini's own response time varied between the runs). graph_only: 52% → 56% overall.
+
+The fix (details in DECISIONS.md, "GraphRAG agent: archive filter fix"): `search_documents` now receives the
+student's original question from the agent (hidden from the model) and uses it for the archive filter and to choose
+the number of passages exactly like the RAG (8, or 25 for "all the..." questions); the UE's coefficient is returned
+as `coefficient_ue` and the prompt says a course's coefficient is its `credits_coefficient`.
 
 What the per-question answers show (`eval/results.json`, `answer_runs/compare/`):
 
+- **Fixed by this change (graph_rag):** the 2017 brochure question (archive filter), both coefficient questions
+  (Lean Management 2, Programmation Java 3,5, no longer the UE's coefficient), and the PFE confidentiality question.
+- **New errors, not caused by the archive filter:** "Quand a lieu le forum des entreprises ?" and "C'est quand la
+  rentrée ?" are now refused: the model added "ENICarthage" to its search query, and since every document names the
+  school, the 8 passages returned are regulation articles, not the calendar. The GSIL options question was answered
+  from the regulation (passage 183: "Systèmes de Production") instead of the graph ("Management des Systèmes de
+  Production et Service (MSPS)"): a real wording difference between two official documents, counted wrong by the
+  text match.
+- **Still wrong:** "quelles étaient les anciennes options avant 2026" (the archive is searched now, but the agent's
+  short query does not rank the 2017 brochure in the top 8; the RAG finds it at rank 8 with the student's words)
+  and the paniers answer without "choose 6".
 - **The graph fixes structural questions.** rag_only got 6 of the 20 graph questions wrong: wrong counts ("UE TC.10
   contains 3 courses", the graph has 4; "UE.2.7 contains 1 course", it has 5), incomplete lists (Mécatronique
   semester 1, option Logistique), one refusal ("how many UEs in semester 1"), and the GSIL options named loosely.
-  Both agent configurations answered the 20 correctly.
 - **The graph alone is not enough:** graph_only refused 52% of the answerable questions (calendar, internship,
   guide questions have no graph tool). graph_rag brings it back to 8%.
-- **graph_rag is still below rag_only on the 30 existing questions (80% vs 97%).** 3 refusals where rag_only answers
-  (the PFE confidentiality question, and two questions about the archived 2017 brochure: the archive filter of the
-  retriever looks at the words of the query the agent writes, not at the student's question); 2 answers giving the
-  UE's coefficient when the question asked for the course's; 1 answer listing the paniers without "choose 6".
-- **The grounding check did not fire in this run:** 0 failures and 0 retries in `logs/compare_configs.log`, so the
+- **graph_rag is still below rag_only on the 30 existing questions (87% vs 97%).**
+- **The grounding check did not fire:** 0 failures and 0 retries in both runs (`logs/compare_configs.log`), so the
   100% grounding rate does not separate the configurations. It catches invented ids and wrong numbers in the unit
-  tests (`tests/test_grounding.py`); it cannot catch a real value used with the wrong meaning (the coefficient case
-  above: the number is a property of the cited UE).
-- **Cost:** graph_rag takes 3.9 times the latency of rag_only (14.1 s vs 3.6 s per answer) and 1.3 times the tokens
-  (3 206 vs 2 487), with 2.1 Gemini calls per answer instead of 1.4.
+  tests (`tests/test_grounding.py`); it cannot catch a real value used with the wrong meaning (the coefficient case:
+  the number was a property of the cited UE).
+- **Cost:** graph_rag takes 2.7 times the latency of rag_only (9.8 s vs 3.6 s per answer) and 1.5 times the tokens
+  (3 637 vs 2 487), with 2.0 Gemini calls per answer instead of 1.4.
 
 ### MCP server
 
@@ -286,8 +308,8 @@ What the per-question answers show (`eval/results.json`, `answer_runs/compare/`)
 |---|---|---|
 | `list_courses` | `filiere` (id, name or words: "gsil", "génie informatique"), `semestre` (1 to 5), `option` (optional: "Logistique", "Panier SI") | the courses of the semester (one list per plan version), with UE, option, credits, total hours, node and passage ids |
 | `get_course_info` | `matiere` (exact name, or the same without accents/case, or part of it) | every matching course in every program: hours (C.I, TD, Pr/TD, Projet, TP, total), credits, evaluation, UE, option, ids |
-| `get_ue` | `matiere` | the UE containing the course (code, name and coefficient when known) and all its courses |
-| `search_documents` | `question`, `k` (1 to 20, default 5) | the k passages of the existing retriever (`build_prompt.retrieve`), with `passage_id`, document, page, text |
+| `get_ue` | `matiere` | the UE containing the course (code, name and `coefficient_ue`, the UE's own coefficient, when known) and all its courses with their `credits_coefficient` |
+| `search_documents` | `question`, `k` (1 to 25, default as the RAG: 8, or 25 for "all the..." questions), `student_question` (filled by the agent, hidden from the model) | the k passages of the existing retriever (`build_prompt.retrieve`), with `passage_id`, document, page, text; archived documents only when the student's question asks about the past |
 
 A wrong input gives `{"error": "...", ...}` with the valid choices (programs, semesters, options, close course
 names), never an exception. Run it alone (an MCP client normally starts it itself):
@@ -336,6 +358,9 @@ The data is missing or wrong in `chunks.json`, so it is not loaded:
   wrong. The 20 graph questions were generated by Claude from the graph and are not reviewed yet.
 - **Cost**: the agent makes several Gemini calls per question (tool choice, answer, sometimes a retry); see the
   tokens and latency in the results table.
+- **The search query is the model's rewording.** The student's question decides the archive filter and the number
+  of passages, but the passages are retrieved with the model's query, which sometimes misses what the student's
+  words find (see the results above).
 - **One MCP subprocess per API process**, which loads the embedding model a second time (memory).
 - **Free Gemini tier**: the evaluation is paced at one call every 4 s; a quota error skips the question (it is not
   cached and is asked again on the next run).

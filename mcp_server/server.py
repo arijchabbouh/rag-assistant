@@ -3,7 +3,9 @@
     list_courses(filiere, semestre, option=None)   courses of one semester of one program
     get_course_info(matiere)                       hours, credits, evaluation, UE... of a course (all programs)
     get_ue(matiere)                                the UE that contains a course, with the other courses of the UE
-    search_documents(question, k=5)                the existing retriever (build_prompt.retrieve)
+    search_documents(question, k=None)             the existing retriever (build_prompt.retrieve); the agent also
+                                                   sends the student's own question (student_question), used by the
+                                                   archive filter and to choose k like the RAG
 
 Every result is a small JSON object that carries its source ids: graph node ids ("informatique/s2/ue-tc-8/...")
 and passage ids (= chunk ids of chunks.json). A wrong input or an unreachable Neo4j gives {"error": "..."}, never an
@@ -17,6 +19,7 @@ import sys
 from typing import Optional
 
 from mcp.server.mcpserver import MCPServer
+from neo4j.exceptions import AuthError, ServiceUnavailable, SessionExpired
 
 from kg.load_graph import connect, slug
 
@@ -27,7 +30,7 @@ mcp = MCPServer(
 )
 
 MAX_MATCHES = 10          # courses returned by name, at most
-MAX_K = 20                # passages returned by search_documents, at most
+MAX_K = 25                # passages returned by search_documents, at most (the RAG's TOP_K_ENUM)
 # words that do not identify a program ("génie informatique" -> "informatique")
 FILIERE_STOP_WORDS = {"genie", "des", "systemes", "systeme", "filiere", "formation", "ingenieur", "ingenieurs",
                       "en", "de", "la", "le", "et"}
@@ -49,11 +52,10 @@ def run_query(query, **params):
             return session.run(query, **params).data()
     except SystemExit as e:                     # connect(): NEO4J_PASSWORD missing
         raise GraphUnavailable(str(e)) from e
-    except Exception as e:
-        if type(e).__module__.startswith("neo4j"):
-            _driver = None                      # try to reconnect next time
-            raise GraphUnavailable(f"{type(e).__name__}: {e}") from e
-        raise
+    except (ServiceUnavailable, SessionExpired, AuthError) as e:
+        _driver = None                          # try to reconnect next time
+        raise GraphUnavailable(f"{type(e).__name__}: {e}") from e
+    # any other error (a Cypher mistake) is a bug: it is raised, and the MCP client receives it as a tool error
 
 
 def error(message, **extra):
@@ -183,7 +185,8 @@ def _list_courses(filiere, semestre, option):
 @mcp.tool()
 def get_course_info(matiere: str) -> dict:
     """Informations d'une matière à partir de son nom : filière, semestre, UE, option, volume horaire (C.I, TD,
-    Pr/TD, Projet, TP, total), crédits/coefficient et mode d'évaluation. Si plusieurs filières ont une matière de ce
+    Pr/TD, Projet, TP, total), crédits/coefficient de la matière (credits_coefficient : c'est le coefficient de la
+    matière) et mode d'évaluation. Si plusieurs filières ont une matière de ce
     nom, toutes sont retournées avec leurs identifiants."""
     return guarded(_get_course_info, matiere)
 
@@ -211,8 +214,10 @@ def _get_course_info(matiere):
 
 @mcp.tool()
 def get_ue(matiere: str) -> dict:
-    """L'unité d'enseignement (UE) qui contient une matière : code, nom et coefficient de l'UE (quand le plan
-    d'études les donne), filière, semestre, option, et toutes les matières de cette UE."""
+    """L'unité d'enseignement (UE) qui contient une matière : code, nom et coefficient de l'UE entière
+    (coefficient_ue, quand le plan d'études les donne), filière, semestre, option, et toutes les matières de cette UE
+    avec leur propre crédits/coefficient (credits_coefficient). Le coefficient d'une matière est son
+    credits_coefficient, pas le coefficient_ue."""
     return guarded(_get_ue, matiere)
 
 
@@ -230,7 +235,8 @@ def _get_ue(matiere):
                collect(DISTINCT other {.id, .nom, .credits_coefficient}) AS matieres
         ORDER BY ue.id""", ids=ids[:MAX_MATCHES])
     ues = [{"id": r["ue"]["id"], "code": r["ue"]["code"], "nom": r["ue"].get("nom"),
-            "coefficient": r["ue"].get("coefficient"),
+            # named apart from the courses' credits_coefficient: the model once gave this UE value for a course
+            "coefficient_ue": r["ue"].get("coefficient"),
             "filiere": {"id": r["filiere_id"], "nom": r["filiere_nom"]},
             "semestre": {"id": r["semestre_id"], "numero": r["numero"]}, "option": r["option_nom"],
             "matiere_trouvee": r["matched"], "matieres": sorted(r["matieres"], key=lambda x: x["id"])}
@@ -239,15 +245,24 @@ def _get_ue(matiere):
 
 
 @mcp.tool()
-def search_documents(question: str, k: int = 5) -> dict:
+def search_documents(question: str, k: Optional[int] = None, student_question: Optional[str] = None) -> dict:
     """Recherche dans les documents officiels de l'ENICarthage (plans d'études, calendrier, guide de l'élève,
-    formulaires de stage). Retourne les k passages les plus proches de la question (k de 1 à 20), avec leur
-    identifiant (passage_id), leur document et leur page."""
+    formulaires de stage, plaquette archivée). Retourne les passages les plus proches de la question, avec leur
+    identifiant (passage_id), leur document et leur page. k (1 à 25) : par défaut, comme l'assistant RAG, 8 passages,
+    ou 25 pour une question qui demande une liste complète."""
+    original = student_question or question
     if not (question or "").strip():
         return error("La question est vide.")
+    bp = retriever()
+    if k is None:
+        k = bp.top_k_for(original)
     if not 1 <= k <= MAX_K:
         return error(f"k doit être entre 1 et {MAX_K} (reçu : {k}).")
-    passages = retriever().retrieve(question, k=k)
+    # Archived documents are searched only when the student asks about the past. The student's own question decides,
+    # not only the agent's rewording: "En 2017, quelles entreprises..." became "... stagiaires 2017", which loses the
+    # "en 2017" that the archive filter looks for.
+    include_archive = bp.wants_archive(question) or bp.wants_archive(original)
+    passages = bp.retrieve(question, k=k, include_archive=include_archive)
     return {"question": question, "passages": [
         {"passage_id": c["id"], "source": c["source"], "page": c["page"], "status": c["status"], "text": c["text"]}
         for c in passages]}

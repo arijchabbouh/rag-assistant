@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-28T22:04:57",
- "command": "python -m eval.compare_configs",
- "answers_from": "2026-12-28T21:36:02",
- "answers_to": "2026-12-28T22:04:53",
+ "generated": "2026-12-28T23:21:45",
+ "command": "python -m eval.compare_configs --configs graph_only graph_rag --refresh",
+ "answers_from": "2026-12-28T21:58:38",
+ "answers_to": "2026-12-28T23:21:42",
  "configs": {
   "rag_only": {
    "answered": 50,
@@ -20,6 +20,8 @@
    "avg_tokens": 2486.98,
    "avg_llm_calls": 1.36,
    "retries": 13,
+   "answers_from": "2026-12-28T21:58:38",
+   "answers_to": "2026-12-28T22:04:53",
    "per_question": {
     "existing-0": {
      "correct": true,
@@ -226,19 +228,21 @@
   "graph_only": {
    "answered": 50,
    "questions": 50,
-   "correct_all": 0.52,
-   "correct_existing": 0.2,
+   "correct_all": 0.56,
+   "correct_existing": 0.26666666666666666,
    "correct_graph": 1.0,
    "list_recall": 1.0,
    "grounding_rate": 1.0,
-   "grounding_checks": 121,
+   "grounding_checks": 112,
    "fully_grounded_answers": 1.0,
    "refusal_correct": 1.0,
    "false_refusals": 0.525,
-   "avg_seconds": 12.278400000000001,
-   "avg_tokens": 1977.16,
-   "avg_llm_calls": 1.66,
+   "avg_seconds": 7.732399999999999,
+   "avg_tokens": 2056.84,
+   "avg_llm_calls": 1.62,
    "retries": 0,
+   "answers_from": "2026-12-28T23:07:11",
+   "answers_to": "2026-12-28T23:13:30",
    "per_question": {
     "existing-0": {
      "correct": true,
@@ -249,7 +253,7 @@
      "refused": true
     },
     "existing-2": {
-     "correct": false,
+     "correct": true,
      "refused": false
     },
     "existing-3": {
@@ -269,7 +273,7 @@
      "refused": true
     },
     "existing-7": {
-     "correct": false,
+     "correct": true,
      "refused": false
     },
     "existing-8": {
@@ -445,30 +449,32 @@
   "graph_rag": {
    "answered": 50,
    "questions": 50,
-   "correct_all": 0.88,
-   "correct_existing": 0.8,
-   "correct_graph": 1.0,
-   "list_recall": 1.0,
+   "correct_all": 0.9,
+   "correct_existing": 0.8666666666666667,
+   "correct_graph": 0.95,
+   "list_recall": 0.9523809523809524,
    "grounding_rate": 1.0,
-   "grounding_checks": 145,
+   "grounding_checks": 135,
    "fully_grounded_answers": 1.0,
    "refusal_correct": 1.0,
    "false_refusals": 0.075,
-   "avg_seconds": 14.065800000000001,
-   "avg_tokens": 3206.38,
-   "avg_llm_calls": 2.14,
+   "avg_seconds": 9.831,
+   "avg_tokens": 3637.22,
+   "avg_llm_calls": 2.04,
    "retries": 0,
+   "answers_from": "2026-12-28T23:13:38",
+   "answers_to": "2026-12-28T23:21:42",
    "per_question": {
     "existing-0": {
      "correct": true,
      "refused": false
     },
     "existing-1": {
-     "correct": true,
-     "refused": false
+     "correct": false,
+     "refused": true
     },
     "existing-2": {
-     "correct": false,
+     "correct": true,
      "refused": false
     },
     "existing-3": {
@@ -488,7 +494,7 @@
      "refused": false
     },
     "existing-7": {
-     "correct": false,
+     "correct": true,
      "refused": false
     },
     "existing-8": {
@@ -512,8 +518,8 @@
      "refused": false
     },
     "existing-13": {
-     "correct": true,
-     "refused": false
+     "correct": false,
+     "refused": true
     },
     "existing-14": {
      "correct": true,
@@ -532,8 +538,8 @@
      "refused": false
     },
     "existing-18": {
-     "correct": false,
-     "refused": true
+     "correct": true,
+     "refused": false
     },
     "existing-19": {
      "correct": true,
@@ -556,8 +562,8 @@
      "refused": true
     },
     "existing-24": {
-     "correct": false,
-     "refused": true
+     "correct": true,
+     "refused": false
     },
     "existing-25": {
      "correct": true,
@@ -632,7 +638,7 @@
      "refused": false
     },
     "g-option-gsil-options": {
-     "correct": true,
+     "correct": false,
      "refused": false
     },
     "g-option-logistique": {

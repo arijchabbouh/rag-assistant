@@ -46,7 +46,9 @@ class FakeMCP:
         self.results, self.calls = results, []
 
     async def list_tools(self):
-        return SimpleNamespace(tools=[SimpleNamespace(name=n, description=n, input_schema={"type": "object"})
+        schema = {"type": "object", "properties": {"question": {"type": "string"}, "student_question": {}},
+                  "required": ["question"]}
+        return SimpleNamespace(tools=[SimpleNamespace(name=n, description=n, input_schema=schema)
                                       for n in graph_agent.ALL_TOOLS])
 
     async def call_tool(self, name, arguments):
@@ -93,6 +95,23 @@ def test_tool_call_limit_forces_an_answer():
     assert len(mcp.calls) == 2
     assert llm.sent[2]["tools"] is None          # third model call: no tools offered, it must answer
     assert result["refused"] and result["answer"] == REFUSAL
+
+
+def test_search_documents_gets_the_students_question_hidden_from_the_model():
+    question = "En 2017, quelles entreprises accueillaient les stagiaires du département informatique ?"
+    llm = FakeLLM(tool_call("search_documents", question="entreprises stagiaires 2017"), text_answer(REFUSAL))
+    mcp = FakeMCP({"search_documents": {"passages": []}})
+    agent = GraphAgent(mcp, llm)
+    asyncio.run(agent.ask(question))
+    assert mcp.calls == [("search_documents", {"question": "entreprises stagiaires 2017",
+                                               "student_question": question})]
+    declared = {d.name: d.parameters_json_schema for d in agent.declarations}
+    assert "student_question" not in declared["search_documents"]["properties"]
+    assert "student_question" in declared["get_ue"]["properties"]          # hidden only where the agent fills it
+
+
+def test_prompt_separates_course_and_ue_coefficients():
+    assert "credits_coefficient" in graph_agent.SYSTEM and "coefficient_ue" in graph_agent.SYSTEM
 
 
 def test_empty_answer_becomes_the_refusal():

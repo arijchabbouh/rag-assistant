@@ -32,6 +32,8 @@ MAX_TOOL_CALLS = 6
 GRAPH_TOOLS = ["list_courses", "get_course_info", "get_ue"]
 ALL_TOOLS = GRAPH_TOOLS + ["search_documents"]
 CITATION = re.compile(r"\[(node|passage):\s*([^\]\s]+)\s*\]")
+# tool arguments filled by the agent itself, never by the model: hidden from the declarations given to Gemini
+AGENT_ARGUMENTS = {"search_documents": {"student_question"}}
 
 SYSTEM = f"""Tu es l'assistant des élèves ingénieurs de l'École Nationale d'Ingénieurs de Carthage (ENICarthage).
 Tu réponds à leurs questions sur la scolarité à l'aide des outils, qui interrogent le graphe des plans d'études
@@ -44,9 +46,11 @@ Règles :
    pour un passage de document. Un seul identifiant par crochet, recopié exactement.
 4. Pour une matière, cite le nœud de la matière (son "id") dans la phrase qui donne ses heures ou ses crédits ;
    pour le coefficient d'une UE, cite le nœud de l'UE.
-5. Écris les nombres en chiffres, comme dans les résultats (par exemple 22,5 h).
-6. Si les outils ne donnent pas l'information demandée, réponds exactement « {REFUSAL} » et rien d'autre.
-7. Sois bref. Pour plusieurs matières, fais une liste à puces avec une citation par ligne.
+5. Le coefficient d'une matière est son champ "credits_coefficient". "coefficient_ue" est le coefficient de l'UE
+   entière : ne le donne que si la question porte sur l'UE.
+6. Écris les nombres en chiffres, comme dans les résultats (par exemple 22,5 h).
+7. Si les outils ne donnent pas l'information demandée, réponds exactement « {REFUSAL} » et rien d'autre.
+8. Sois bref. Pour plusieurs matières, fais une liste à puces avec une citation par ligne.
 """
 
 logger = logging.getLogger("agent")
@@ -97,6 +101,15 @@ def citations(answer):
     return result
 
 
+def without_agent_arguments(tool_name, schema):
+    """The tool's JSON schema without the arguments the agent fills itself (AGENT_ARGUMENTS)."""
+    hidden = AGENT_ARGUMENTS.get(tool_name, set())
+    if not hidden or not schema:
+        return schema
+    return {**schema, "properties": {k: v for k, v in schema.get("properties", {}).items() if k not in hidden},
+            "required": [r for r in schema.get("required", []) if r not in hidden]}
+
+
 def is_refusal(answer):
     return (answer or "").strip().lstrip("«\"' ").startswith(REFUSAL[:34])
 
@@ -134,8 +147,8 @@ class GraphAgent:
             listed = (await self.client.list_tools()).tools
             self.declarations = [
                 types.FunctionDeclaration(name=t.name, description=t.description,
-                                          parameters_json_schema=getattr(t, "input_schema", None)
-                                          or getattr(t, "inputSchema", None))
+                                          parameters_json_schema=without_agent_arguments(
+                                              t.name, getattr(t, "input_schema", None) or getattr(t, "inputSchema", None)))
                 for t in listed if t.name in self.tools]
         return self.declarations
 
@@ -161,6 +174,9 @@ class GraphAgent:
             elif len(log) >= self.max_tool_calls:
                 data = {"error": "Limite d'appels d'outils atteinte : réponds avec ce que tu as."}
             else:
+                if call["name"] == "search_documents":
+                    # the archive filter and the number of passages follow the student's words, as in the RAG
+                    call = {**call, "args": {**call["args"], "student_question": state["question"]}}
                 result = await self.client.call_tool(call["name"], call["args"])
                 text = result.content[0].text if result.content else "{}"
                 try:

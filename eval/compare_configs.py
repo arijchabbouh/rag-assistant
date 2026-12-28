@@ -143,6 +143,8 @@ def summarize(items, caches, chunk_sources, filiere_documents):
             "avg_tokens": mean([r["input_tokens"] + r["output_tokens"] for _, r in done]),
             "avg_llm_calls": mean([r["llm_calls"] for _, r in done]),
             "retries": sum(1 for _, r in done if r.get("retried")),
+            "answers_from": min((r["date"] for _, r in done if r.get("date")), default=None),
+            "answers_to": max((r["date"] for _, r in done if r.get("date")), default=None),
             "per_question": {i["id"]: {"correct": s["correct"], "refused": s["refused"]} for i, _, s in scored},
         }
     return summary
@@ -249,6 +251,8 @@ def pct(value):
 
 def markdown(summary, command, run_dates):
     rows = [
+        ("Answers produced", lambda s: f"{s['answers_from'][:16].replace('T', ' ')} to {s['answers_to'][11:16]}"
+         if s["answers_from"] else "n/a"),
         ("Questions answered (of 50)", lambda s: f"{s['answered']}"),
         ("Correct, all questions", lambda s: pct(s["correct_all"])),
         ("Correct, 30 existing questions", lambda s: pct(s["correct_existing"])),

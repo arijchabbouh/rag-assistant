@@ -124,7 +124,8 @@ def test_get_course_info_unknown_course_suggests_names():
 @needs_neo4j
 def test_get_ue_gives_the_ue_and_its_courses():
     [ue] = call("get_ue", matiere="Programmation Orientée Objet C++")["ues"]
-    assert ue["id"] == "informatique/s2/ue-tc-8" and ue["code"] == "UE TC.8" and ue["coefficient"] == 6.0
+    assert ue["id"] == "informatique/s2/ue-tc-8" and ue["code"] == "UE TC.8" and ue["coefficient_ue"] == 6.0
+    assert "coefficient" not in ue          # named coefficient_ue, apart from the courses' credits_coefficient
     assert POO in {m["id"] for m in ue["matieres"]} and len(ue["matieres"]) > 1
 
 
@@ -144,6 +145,27 @@ def test_search_documents_returns_passage_ids():
     for p in result["passages"]:
         assert chunks[p["passage_id"]]["text"] == p["text"]       # passage id = chunk id
     assert any("Forum des entreprises" in p["text"] for p in result["passages"])
+
+
+@needs_index
+def test_search_documents_archive_filter_reads_the_students_question():
+    """Regression (2026-12-28 evaluation): the agent rewrote "En 2017, quelles entreprises accueillaient les stagiaires
+    du département informatique ?" as the query below, which lost the "en 2017" of the archive filter, so the archived
+    2017 brochure (the only source of the answer) was never searched and the agent refused."""
+    query = "entreprises accueil stagiaires département informatique 2017"
+    student = "En 2017, quelles entreprises accueillaient les stagiaires du département informatique ?"
+    without = call("search_documents", question=query)
+    assert all(p["status"] == "actuel" for p in without["passages"])
+    with_student = call("search_documents", question=query, student_question=student)
+    assert any(p["status"] == "archive" for p in with_student["passages"])
+
+
+@needs_index
+def test_search_documents_default_k_follows_the_rag():
+    assert len(call("search_documents", question="quand est le forum des entreprises")["passages"]) == 8
+    listing = call("search_documents", question="dates du calendrier",
+                   student_question="quelles sont toutes les dates du calendrier")
+    assert len(listing["passages"]) == 25
 
 
 @pytest.mark.parametrize("arguments, message", [
