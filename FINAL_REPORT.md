@@ -16,7 +16,7 @@ the command is given next to it.
    cited source; one retry with feedback, then refusal; failures logged.
 6. An **evaluation** of 3 configurations on 50 questions with real Gemini calls, cached (`eval/compare_configs.py`).
 7. **Packaging**: `POST /agent/ask` in the existing FastAPI app (tested live), `docker compose up --build` for Neo4j +
-   loader + API (written, image build not verified: network failures, see section 5).
+   loader + API (verified: build, graph load, `/health`; an answer inside Docker was blocked by the Gemini quota).
 8. The existing RAG (`/ask`) is unchanged; 240 tests pass (`pytest`, plus 1 xfailed that predates this work).
 
 ## 2. Results
@@ -135,11 +135,12 @@ Français :
   answer, or the refusal); the `cited_ok` part of `evaluate_answers.score` is computed but not used for correctness.
 - **The grounding check never fired on the 150 real answers.** The 100% grounding rate is real but does not
   distinguish the configurations; do not present it as a measured improvement.
-- **Docker: `docker compose up --build` was NOT verified end to end.** On 2026-12-28 two builds failed on network
-  errors (first `npm ci`: ECONNRESET; then `pip install`: read timeout), and huggingface.co, from which the image
-  downloads the embedding model, timed out all day. Verified: `docker compose config` is valid, the `neo4j` service
-  runs and is healthy, the graph loads into it, and `/agent/ask` works live with uvicorn. To do when the network is
-  back: `docker compose up --build`, then POST `/agent/ask` on http://localhost:8000/docs.
+- **Docker:** the build failed twice earlier on 2026-12-28 (npm ECONNRESET, pip timeout, huggingface.co down), then
+  passed at the retry. `docker compose up --build -d` was verified: graph loaded by kg-loader (exit 0), `/health` ok,
+  `/agent/ask` reached Gemini but got 429 (free daily quota used by the evaluation). Check one real answer in Docker
+  the next day: `docker compose up --build -d`, then POST `/agent/ask` on http://localhost:8000/docs.
+- **Gemini's 429 "quota exceeded" is shown to the student as "servers overloaded" (503)**: the error mapping of the
+  existing API treats every 429 from Google the same way. Not changed.
 - **`.env`**: I added `NEO4J_URI`, `NEO4J_USER` and a random 24-character `NEO4J_PASSWORD` (never printed, gitignored).
 - **Tests were run with `HF_HUB_OFFLINE=1`** because of the same network problem (the model is in the local cache).
 - **`TODO.md`**: the Mécatronique UE 3.6* fix, to do as a separate commit with the retrieval evaluation before/after.

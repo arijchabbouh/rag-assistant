@@ -226,9 +226,21 @@ Everything with Docker (needs `.env` with `GEMINI_API_KEY` and `NEO4J_PASSWORD`,
 docker compose up --build        # neo4j, then kg-loader (loads the graph, exits), then the API on http://localhost:8000
 ```
 
-Not verified end to end yet: on 2026-12-28 the image build failed twice on network errors (npm, pip) and
-huggingface.co (the build downloads the embedding model) was unreachable. The `neo4j` service and the API run
-locally (below) were verified.
+Verified on 2026-12-28 (`docker compose up --build -d`): the image builds (npm, pip, embedding model download),
+`kg-loader` loads the graph (same counts as above) and exits with code 0, the API answers `GET /health` with
+`{"status":"ok","chunks":503,"model_loaded":true}`, and `POST /agent/ask` reached Gemini from the container. The
+answer itself was not checked inside Docker: Gemini's free daily quota was used up by the evaluation (429 on both
+models, returned as 503). The same request worked earlier with the API run locally (below). The first build takes
+about 10 minutes (PyTorch CPU, the Python packages, the model); later builds reuse the cache.
+
+To check it yourself when the quota is back (next day):
+
+```powershell
+docker compose up --build -d
+curl.exe http://localhost:8000/health
+# then POST /agent/ask on http://localhost:8000/docs
+docker compose down                # keeps the graph volume; "down -v" deletes it
+```
 
 Or locally (venv activated, `.env` filled):
 

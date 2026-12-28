@@ -291,7 +291,7 @@ subprocess. `docker compose up --build` starts neo4j, then `kg-loader` (loads th
 subprocess. A dedicated asyncio task opens and closes the MCP client (anyio refuses to close a context from another
 task).
 
-**Build not verified on 2026-12-28:** `npm ci` (ECONNRESET), then `pip install` (read timeout), and huggingface.co
+**Build not verified on 2026-12-28 (first attempts; it passed later the same day, see "archive filter fix"):** `npm ci` (ECONNRESET), then `pip install` (read timeout), and huggingface.co
 timed out all day (the Dockerfile downloads the embedding model at build time). The compose file validates
 (`docker compose config`), the neo4j service runs, and `/agent/ask` was tested live with uvicorn. Not worked around
 (e.g. copying the local model cache into the image), to keep the deployed image as it was designed.
@@ -339,6 +339,13 @@ remaining existing-question errors. The rerun stopped after 15 questions on the 
 RESOURCE_EXHAUSTED): the forum question was answered, the rentrée question still refused. 15 questions are not a
 measurement, and every published number must match the committed code, so the change was reverted and the published
 numbers are those of the complete rerun above. Next step when the quota allows: apply it and rerun graph_rag.
+
+**Docker: the build passed on 2026-12-28 at the first retry** (npm, pip and the Hugging Face download all worked), and
+`docker compose up --build -d` ran: kg-loader loaded the graph and exited 0, `/health` answered, `/agent/ask` reached
+Gemini (which answered 429: the day's free quota was used by the evaluation). So the Dockerfile was not changed: no retries/timeouts or mounted model cache were added for a failure that did not
+happen. If the network fails again, the first things to add are `PIP_DEFAULT_TIMEOUT`/`--retries` for pip,
+`npm config set fetch-retries` for npm, and a build argument to skip the model download and mount the host's
+Hugging Face cache read-only with `HF_HUB_OFFLINE=1`.
 
 ## Known weaknesses, not fixed yet
 
