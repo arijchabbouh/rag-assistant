@@ -195,6 +195,33 @@ the hybrid retrieval mode; it is not related to the graph.
 the retriever failed to import. `HF_HUB_OFFLINE=1` (already set in the Dockerfile) reads the cached model; the tests
 of this work were run with it.
 
+## GraphRAG agent: the agent loop (2026-12-28)
+
+**Gemini's native function calling with google-genai, no LangChain wrapper.** The tool declarations are built from
+the MCP server's own `list_tools` (name, description, JSON schema), so the agent knows only what the server announces.
+Alternative rejected: `langchain-google-genai` + `langchain-mcp-adapters` (two more dependencies and layers to
+explain for the same loop).
+
+**LangGraph loop: call_model -> run_tools -> call_model ... -> check.** At most 6 tool calls per question; after
+that the model is called without tools, so it must answer. A tool outside the configuration gets an error result
+and the server is not called.
+
+**The model's message is appended to the conversation as Gemini returned it** (not rebuilt from text), so the
+thought signatures of Gemini 3 models stay valid across turns.
+
+**Own Gemini wrapper for the agent (`agent/llm.py`), the RAG's `ask.generate` untouched.** The agent needs async
+calls, tool declarations and token counts; changing `ask.generate` would change the RAG. Same model list as
+`ask.MODELS`, written again because importing `ask` loads the embedding model. Rate limiter: one request every 4 s
+per process (`GEMINI_MIN_INTERVAL`, free tier about 15 per minute); on 429/5xx/timeout the next model is tried,
+then all models again after 5, 10, 20 s. temperature=0 for repeatable runs. Each call is logged with its model,
+input/output tokens (output includes thinking tokens) and seconds.
+
+**Refusal sentence of the agent: "Je ne trouve pas cette information dans les documents officiels."** It starts
+like the RAG's refusal, so `evaluate_answers.is_refusal` recognises both. An empty model answer becomes the refusal.
+
+**The MCP server runs as a stdio subprocess of the agent, one per agent process.** It receives only the variables
+it needs (NEO4J_*, HF_*, SEARCH_MODE): by default the SDK starts it with a minimal environment.
+
 ## Known weaknesses, not fixed yet
 
 - A "list everything" question sees 25 chunks: "quelles sont toutes les dates du calendrier" returns 25
