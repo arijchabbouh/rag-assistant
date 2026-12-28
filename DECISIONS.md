@@ -291,6 +291,11 @@ subprocess. `docker compose up --build` starts neo4j, then `kg-loader` (loads th
 subprocess. A dedicated asyncio task opens and closes the MCP client (anyio refuses to close a context from another
 task).
 
+**Build not verified on 2026-12-28:** `npm ci` (ECONNRESET), then `pip install` (read timeout), and huggingface.co
+timed out all day (the Dockerfile downloads the embedding model at build time). The compose file validates
+(`docker compose config`), the neo4j service runs, and `/agent/ask` was tested live with uvicorn. Not worked around
+(e.g. copying the local model cache into the image), to keep the deployed image as it was designed.
+
 **`/agent/ask` returns answer, citations, grounding status (verified / failed_then_refused / not_checked), latency,
 tokens, Gemini calls and tool calls.** `/ask` is unchanged (its tests pass unchanged).
 

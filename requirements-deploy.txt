@@ -8,5 +8,8 @@ sentence-transformers==6.1.0
 rank_bm25==0.2.2
 langgraph==1.2.24
 google-genai==2.24.0
+# GraphRAG agent: Neo4j driver and MCP SDK
+neo4j==6.4.1
+mcp==2.3.0
 fastapi==0.162.2
 uvicorn==0.54.0

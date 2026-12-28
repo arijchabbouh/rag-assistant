@@ -53,6 +53,10 @@ RUN if [ "$WITH_RERANKER" = "1" ]; then \
 ENV HF_HUB_OFFLINE=1
 
 COPY --chown=user *.py documents_status.json french_words.txt ./
+# GraphRAG agent: graph loader, MCP server (started by the agent as a subprocess), agent
+COPY --chown=user kg/ ./kg/
+COPY --chown=user mcp_server/ ./mcp_server/
+COPY --chown=user agent/ ./agent/
 COPY --chown=user chunks.json embeddings.npy ./
 COPY --chown=user --from=frontend /build/frontend/dist ./frontend/dist
 

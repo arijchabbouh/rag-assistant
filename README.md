@@ -4,6 +4,9 @@ A chat assistant that answers students' questions from the school's official doc
 (study plans, academic calendar, student guide, internship forms). Every answer **cites its source**
 (file and page), and the assistant **refuses to answer** when the documents don't contain the information.
 
+A **GraphRAG agent** (branch `graphrag-agent`) adds a Neo4j graph of the study plans, an MCP server and a grounding
+check that verifies every cited fact before answering: see [GraphRAG agent](#graphrag-agent-neo4j-knowledge-graph--mcp--grounding-check).
+
 > **Status: ready for deployment, not deployed.** The app runs on a local machine only; it is not online.
 > A container image is ready and was tested locally (see [Deployment](#deployment)).
 
@@ -166,35 +169,118 @@ Gemini in the same order) in 7 scenarios, for a follow-up and in two search mode
 `api.py` uses the graph by default (`USE_LANGGRAPH=1`); `USE_LANGGRAPH=0` uses `ask_with_context`; the `/ask` response
 is the same (tested). `langgraph` 1.2.24 brings `langsmith`, which sends nothing unless `LANGSMITH_TRACING` is set.
 
-## Knowledge graph (Neo4j, work in progress)
+## GraphRAG agent (Neo4j knowledge graph + MCP + grounding check)
 
-`kg/load_graph.py` reads the course chunks of `chunks.json` back into a Neo4j graph (the extraction code is not
-changed): `(Filiere)-[:A_SEMESTRE]->(Semestre)-[:CONTIENT_UE]->(UE)-[:CONTIENT]->(Matiere)`, options and paniers as
-`(Semestre)-[:A_OPTION]->(Option)-[:CONTIENT_UE]->(UE)`, and `(Passage)-[:EXTRAIT_DE]->(Document)`,
-`(Passage)-[:MENTIONNE]->(Matiere)`. Loading uses `MERGE`, so running it twice gives the same graph.
+A second way to answer, next to the RAG: an agent that combines a **Neo4j graph of the study plans** with the
+existing document search, reaches both through an **MCP server**, and **checks every cited source and number against
+the graph** before answering. The RAG above (`/ask`) is unchanged.
 
-```powershell
-# NEO4J_PASSWORD in .env first (see .env.example)
-docker compose up -d --wait neo4j     # Neo4j 5.26 Community, browser on http://localhost:7474
-python -m kg.load_graph               # prints the node and relation counts
+### Architecture
+
+```mermaid
+flowchart LR
+    U[Student] -->|POST /agent/ask| API[FastAPI api.py]
+    U -->|POST /ask| RAG[existing RAG graph.py]
+    API --> AG[LangGraph agent<br/>agent/graph_agent.py]
+    AG <-->|function calling| G[Gemini]
+    AG <-->|MCP over stdio| MCP[MCP server<br/>mcp_server/server.py]
+    MCP -->|list_courses, get_course_info, get_ue| N[(Neo4j<br/>study-plan graph)]
+    MCP -->|search_documents| R[existing retriever<br/>build_prompt.retrieve]
+    AG --> GC[grounding check<br/>agent/grounding.py]
+    GC -->|ids and numbers| N
+    C[chunks.json] -->|kg/load_graph.py, MERGE| N
+    C --> R
 ```
 
-Known gaps of the graph (the data is missing or wrong in `chunks.json`, so it is not loaded):
+1. **Graph** (`kg/load_graph.py`): the 341 course chunks of `chunks.json` are parsed back into
+   `(Filiere)-[:A_SEMESTRE]->(Semestre)-[:CONTIENT_UE]->(UE)-[:CONTIENT]->(Matiere)`, options and paniers as
+   `(Semestre)-[:A_OPTION]->(Option)-[:CONTIENT_UE]->(UE)`, plus `(Passage)-[:EXTRAIT_DE]->(Document)` and
+   `(Passage)-[:MENTIONNE]->(Matiere)`. Idempotent (`MERGE` + one uniqueness constraint per label). Counts printed
+   by `python -m kg.load_graph` on 2026-12-28: 4 Filiere, 21 Semestre, 6 Option, 128 UE, 341 Matiere, 12 Document,
+   503 Passage; 682 MENTIONNE, 503 EXTRAIT_DE, 341 CONTIENT, 128 CONTIENT_UE, 21 A_SEMESTRE, 6 A_OPTION.
+2. **MCP server** (`mcp_server/server.py`, official `mcp` SDK 2.3): 4 tools, each returning JSON with its source ids
+   (graph node ids, passage ids = chunk ids). Details below.
+3. **Agent** (`agent/graph_agent.py`): Gemini decides which tools to call (at most 6 per question), then answers in
+   French citing `[node:<id>]` or `[passage:<id>]`, or refuses with "Je ne trouve pas cette information dans les
+   documents officiels.". `agent/llm.py`: rate limiter (one call every 4 s), model fallback, retries with backoff,
+   one log line per call with tokens and latency.
+4. **Grounding check** (`agent/grounding.py`): every `[node:id]` must exist in Neo4j, every `[passage:id]` must have
+   been returned by a tool, every number of hours or credits must be a value of a source cited in its sentence.
+   On failure: one retry with the failures as feedback, then the refusal. Failures are logged to
+   `logs/grounding_failures.jsonl`.
 
-- **Mécatronique UE 3.6\*** has no name in the graph. The PDF splits it into 4 optional sub-units (Systèmes de
-  transmission, Commandes évoluées, Systèmes industriels, Electrotechnique avancée), but the extraction gives all
-  8 courses the first name. The RAG has the same error. See [TODO.md](TODO.md).
-- **Credits and coefficient** are one column in the PDFs, so one property (`credits_coefficient`); 7 courses have
-  it empty and it stays empty.
-- **Semester 6 (PFE) and internships** are not in the graph: those rows have no hours and no course structure.
-- **GS Infotroniques semester 5** exists in two versions in the PDF (pages 5 and 6, "appliqué pour AU 24-25" and
-  "AU 25-26"). The page decides the version (`VERSIONS` in `kg/load_graph.py`): two Semestre nodes.
+### Run
 
-## MCP server
+Everything with Docker (needs `.env` with `GEMINI_API_KEY` and `NEO4J_PASSWORD`, plus `chunks.json` and
+`embeddings.npy`):
 
-`mcp_server/server.py` exposes the graph and the existing document search as 4 MCP tools (official `mcp` SDK 2.3,
-`MCPServer`, stdio transport). Each result is JSON with its source ids: graph node ids and passage ids (= chunk ids).
-A wrong input gives `{"error": "...", ...}` with the valid choices, never an exception.
+```powershell
+docker compose up --build        # neo4j, then kg-loader (loads the graph, exits), then the API on http://localhost:8000
+```
+
+Not verified end to end yet: on 2026-12-28 the image build failed twice on network errors (npm, pip) and
+huggingface.co (the build downloads the embedding model) was unreachable. The `neo4j` service and the API run
+locally (below) were verified.
+
+Or locally (venv activated, `.env` filled):
+
+```powershell
+docker compose up -d --wait neo4j
+python -m kg.load_graph                                    # prints the counts above
+python -m agent.graph_agent "Quelles sont les matières du semestre 3 en Informatique ?"
+uvicorn api:app --port 8000                                # then POST /agent/ask, or try it on http://localhost:8000/docs
+```
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/agent/ask` | `{question}` (1 to 500 characters) | `{answer, refused, citations: [{type, id}], grounding: {status, verified, total, failures}, retried, latency_seconds, tokens: {input, output}, llm_calls, tool_calls}` |
+
+`grounding.status` is `verified`, `failed_then_refused` (the check failed twice, the answer was replaced by the
+refusal) or `not_checked` (the answer is a refusal). Errors as for `/ask`: 422, 429, 503 (Gemini unavailable), 500.
+The agent and its MCP subprocess start on the first `/agent/ask` call.
+
+### Results
+
+Measured on 2026-12-28 with `python -m eval.compare_configs` (real Gemini calls, answers between 21:36 and 22:04,
+models `gemini-3.1-flash-lite` then `gemini-3.5-flash` as fallback, retrieval mode `semantic`): 50 questions = the 30
+of `eval_answers.json` (5 to refuse) + 20 graph questions generated from the graph (`eval/graph_questions.json`,
+expected answers computed by Cypher, 5 trick questions). Full table and method: [eval/RESULTS.md](eval/RESULTS.md).
+
+| Metric | rag_only | graph_only | graph_rag |
+|---|---|---|---|
+| Questions answered (of 50) | 50 | 50 | 50 |
+| Correct, all questions | 86% | 52% | 88% |
+| Correct, 30 existing questions | 97% | 20% | 80% |
+| Correct, 20 graph questions | 70% | 100% | 100% |
+| Expected names found (7 list questions, recall) | 93% | 100% | 100% |
+| Grounding rate (verified ids and numbers) | 100% of 91 | 100% of 121 | 100% of 145 |
+| Answers with every check verified | 100% | 100% | 100% |
+| Refusal correct (10 questions to refuse) | 100% | 100% | 100% |
+| False refusals (40 answerable questions) | 5% | 52% | 8% |
+| Average latency per answer | 3.6 s | 12.3 s | 14.1 s |
+| Average tokens per answer (input + output) | 2 487 | 1 977 | 3 206 |
+| Average Gemini calls per answer | 1.4 | 1.7 | 2.1 |
+
+What the per-question answers show (`eval/results.json`, `answer_runs/compare/`):
+
+- **The graph fixes structural questions.** rag_only got 6 of the 20 graph questions wrong: wrong counts ("UE TC.10
+  contains 3 courses", the graph has 4; "UE.2.7 contains 1 course", it has 5), incomplete lists (Mécatronique
+  semester 1, option Logistique), one refusal ("how many UEs in semester 1"), and the GSIL options named loosely.
+  Both agent configurations answered the 20 correctly.
+- **The graph alone is not enough:** graph_only refused 52% of the answerable questions (calendar, internship,
+  guide questions have no graph tool). graph_rag brings it back to 8%.
+- **graph_rag is still below rag_only on the 30 existing questions (80% vs 97%).** 3 refusals where rag_only answers
+  (the PFE confidentiality question, and two questions about the archived 2017 brochure: the archive filter of the
+  retriever looks at the words of the query the agent writes, not at the student's question); 2 answers giving the
+  UE's coefficient when the question asked for the course's; 1 answer listing the paniers without "choose 6".
+- **The grounding check did not fire in this run:** 0 failures and 0 retries in `logs/compare_configs.log`, so the
+  100% grounding rate does not separate the configurations. It catches invented ids and wrong numbers in the unit
+  tests (`tests/test_grounding.py`); it cannot catch a real value used with the wrong meaning (the coefficient case
+  above: the number is a property of the cited UE).
+- **Cost:** graph_rag takes 3.9 times the latency of rag_only (14.1 s vs 3.6 s per answer) and 1.3 times the tokens
+  (3 206 vs 2 487), with 2.1 Gemini calls per answer instead of 1.4.
+
+### MCP server
 
 | Tool | Arguments | Returns |
 |---|---|---|
@@ -203,14 +289,15 @@ A wrong input gives `{"error": "...", ...}` with the valid choices, never an exc
 | `get_ue` | `matiere` | the UE containing the course (code, name and coefficient when known) and all its courses |
 | `search_documents` | `question`, `k` (1 to 20, default 5) | the k passages of the existing retriever (`build_prompt.retrieve`), with `passage_id`, document, page, text |
 
-Run it alone (an MCP client normally starts it itself):
+A wrong input gives `{"error": "...", ...}` with the valid choices (programs, semesters, options, close course
+names), never an exception. Run it alone (an MCP client normally starts it itself):
 
 ```powershell
 python -m mcp_server.server            # waits for MCP messages on stdin; Ctrl+C to stop
 ```
 
-Connect it to an MCP client: the client starts the command above. For example the MCP Inspector (Node.js), or
-any client configured with a JSON entry like this one (Claude Desktop's `claude_desktop_config.json` uses this format):
+Connect it to an MCP client: the client starts the command above. For example the MCP Inspector (Node.js), or any
+client configured with a JSON entry like this one (Claude Desktop's `claude_desktop_config.json` uses this format):
 
 ```powershell
 npx @modelcontextprotocol/inspector .venv\Scripts\python.exe -m mcp_server.server
@@ -226,6 +313,32 @@ npx @modelcontextprotocol/inspector .venv\Scripts\python.exe -m mcp_server.serve
 Neo4j must be running and `NEO4J_PASSWORD` set in `.env`. `search_documents` loads the embedding model on its first
 call (a few seconds). Offline (no access to huggingface.co), set `HF_HUB_OFFLINE=1`: the model is then read from the
 local cache.
+
+### Known gaps of the graph
+
+The data is missing or wrong in `chunks.json`, so it is not loaded:
+
+- **Mécatronique UE 3.6\*** has no name in the graph. The PDF splits it into 4 optional sub-units (Systèmes de
+  transmission, Commandes évoluées, Systèmes industriels, Electrotechnique avancée), but the extraction gives all
+  8 courses the first name. The RAG has the same error. Fix planned in [TODO.md](TODO.md).
+- **Credits and coefficient** are one column in the PDFs, so one property (`credits_coefficient`); 7 courses have
+  it empty and it stays empty.
+- **Semester 6 (PFE) and internships** are not in the graph: those rows have no hours and no course structure.
+- **GS Infotroniques semester 5** exists in two versions in the PDF (pages 5 and 6, "appliqué pour AU 24-25" and
+  "AU 25-26"). The page decides the version (`VERSIONS` in `kg/load_graph.py`): two Semestre nodes.
+
+### Limitations of the agent
+
+- **The grounding check covers ids and numbers with a unit** (hours, credits/coefficient). A wrong course name, a
+  wrong semester or a number without a unit ("8 matières", a table cell) is not detected.
+- **Sums are refused by the check**: "135 h for the semester" is not a value of any node, so it fails.
+- **Correctness is measured by text matching**: an abbreviated course name or a number written in words counts as
+  wrong. The 20 graph questions were generated by Claude from the graph and are not reviewed yet.
+- **Cost**: the agent makes several Gemini calls per question (tool choice, answer, sometimes a retry); see the
+  tokens and latency in the results table.
+- **One MCP subprocess per API process**, which loads the embedding model a second time (memory).
+- **Free Gemini tier**: the evaluation is paced at one call every 4 s; a quota error skips the question (it is not
+  cached and is asked again on the next run).
 
 ## Web interface (React)
 
@@ -453,7 +566,12 @@ frontend/              React interface (Vite): src/App.jsx, src/components/, src
 api.py                 FastAPI: /ask, /health, /feedback (CORS, rate limit, error mapping)
 graph.py               the pipeline as a LangGraph graph (used by api.py unless USE_LANGGRAPH=0)
 kg/load_graph.py       chunks.json -> Neo4j knowledge graph (courses, UEs, semesters, programs, passages)
-docker-compose.yml     Neo4j service for the knowledge graph
+mcp_server/server.py   MCP server: list_courses, get_course_info, get_ue, search_documents
+agent/                 graph_agent.py (LangGraph agent), llm.py (Gemini, rate limit, retries), grounding.py
+eval/                  compare_configs.py (3 configurations), make_graph_questions.py, graph_questions.json,
+                       RESULTS.md, results.json
+docker-compose.yml     neo4j + kg-loader + api: everything with one command
+TODO.md                planned fix of the Mécatronique UE 3.6* extraction
 pytest.ini             tests are in tests/ (test_tables.py at the root is a manual script)
 tests/                 pytest: API (Gemini faked), model fallback, typo fixer, synonyms, hybrid search
 ask.py                 retrieval + Gemini call, model fallback, CLI entry point
@@ -507,4 +625,5 @@ Not in git: documents/, chunks.json, embeddings.npy, feedback.jsonl, answer_runs
 Python 3.10, pypdf, pdfplumber, python-docx, sentence-transformers (`intfloat/multilingual-e5-small`),
 NumPy, rank_bm25 (optional hybrid search), Google Gemini API, FastAPI + uvicorn, pytest,
 React 19 + Vite (react-markdown, remark-gfm),
-Streamlit.
+Streamlit. GraphRAG agent: Neo4j 5.26 Community (Docker) + neo4j Python driver 6.4, official MCP Python SDK
+(`mcp` 2.3), LangGraph 1.2, Gemini function calling (google-genai), Docker Compose.

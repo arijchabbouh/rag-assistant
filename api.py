@@ -1,10 +1,11 @@
-"""HTTP API on top of the existing pipeline (followup.ask_with_context).
+"""HTTP API on top of the existing pipeline (followup.ask_with_context), and the GraphRAG agent (POST /agent/ask).
 
 Run:  uvicorn api:app --reload --port 8000
 Docs: http://localhost:8000/docs
 """
 import config  # noqa: F401  (reads .env into the environment, must come first)
 
+import asyncio
 import json
 import logging
 import os
@@ -84,6 +85,7 @@ async def lifespan(app):
     if untitled:
         logger.warning("No \"titre\" in %s for: %s (file name shown instead)", STATUS_FILE, ", ".join(untitled))
     yield
+    await agent_runtime.close()
     pipeline.clear()
 
 
@@ -229,6 +231,117 @@ def feedback(body: FeedbackRequest):
     with feedback_lock, open(FEEDBACK_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
     return {"saved": True}
+
+
+# ------------------------------------------------------------------- GraphRAG agent
+
+class AgentAskRequest(BaseModel):
+    question: Question
+
+
+class Citation(BaseModel):
+    type: str              # "node" (graph) or "passage" (chunk of a document)
+    id: str | int
+
+
+class Grounding(BaseModel):
+    status: str            # "verified", "failed_then_refused", "failed" or "not_checked" (refusal)
+    verified: int          # checks passed (cited ids that exist, numbers that match their source)
+    total: int
+    failures: list[str]    # why each failed check failed (French)
+
+
+class Tokens(BaseModel):
+    input: int
+    output: int            # thinking tokens included
+
+
+class AgentAskResponse(BaseModel):
+    answer: str
+    refused: bool
+    citations: list[Citation]
+    grounding: Grounding
+    retried: bool          # the grounding check failed once and the model answered again
+    latency_seconds: float
+    tokens: Tokens
+    llm_calls: int
+    tool_calls: list[dict]  # [{"name", "args", "error"}]
+
+
+class AgentRuntime:
+    """The agent and its MCP server subprocess, started on the first /agent/ask call (so /ask never pays for it).
+    A dedicated task opens and closes the MCP client: anyio requires both in the same task."""
+
+    def __init__(self):
+        self.agent, self.task, self.error = None, None, None
+        self.lock = self.ready = self.stop = None
+
+    async def get(self):
+        if self.lock is None:
+            self.lock = asyncio.Lock()
+        async with self.lock:
+            if self.agent is None:
+                self.ready, self.stop, self.error = asyncio.Event(), asyncio.Event(), None
+                self.task = asyncio.create_task(self.run())
+                await self.ready.wait()
+                if self.agent is None:
+                    raise RuntimeError("the agent could not start") from self.error
+            return self.agent
+
+    async def run(self):
+        from agent.graph_agent import GraphAgent, mcp_tools
+        from agent.grounding import Checker, GraphLookup
+        from agent.llm import GeminiLLM
+        try:
+            async with mcp_tools() as client:
+                self.agent = GraphAgent(client, GeminiLLM(), checker=Checker(GraphLookup()))
+                logger.info("GraphRAG agent ready (MCP server started)")
+                self.ready.set()
+                await self.stop.wait()
+        except Exception as e:
+            logger.exception("GraphRAG agent stopped")
+            self.error = e
+        finally:
+            self.agent = None
+            self.ready.set()
+
+    async def close(self):
+        if self.task is not None:
+            self.stop.set()
+            await self.task
+            self.task = None
+
+
+agent_runtime = AgentRuntime()
+
+
+def grounding_of(result):
+    g = result.get("grounding")
+    if g is None:
+        return Grounding(status="not_checked", verified=0, total=0, failures=[])
+    status = "failed_then_refused" if g.get("refused") else "verified" if g["ok"] else "failed"
+    return Grounding(status=status, verified=g["verified"], total=g["total"],
+                     failures=[f["reason"] for f in g["failures"]])
+
+
+@app.post("/agent/ask", response_model=AgentAskResponse, dependencies=[Depends(rate_limited)])
+async def agent_ask(body: AgentAskRequest):
+    """The GraphRAG agent: Neo4j graph + document search through MCP, answer checked against the graph."""
+    from agent.llm import LLMUnavailable
+    try:
+        agent = await agent_runtime.get()
+        result = await agent.ask(body.question)
+    except LLMUnavailable:
+        raise HTTPException(status_code=503, detail=pipeline["ask"].BUSY_MESSAGE)
+    except Exception:
+        logger.exception("agent failed for question %r", body.question)
+        raise HTTPException(status_code=500, detail=INTERNAL_ERROR)
+    return AgentAskResponse(
+        answer=result["answer"], refused=result["refused"],
+        citations=[Citation(**c) for c in result["citations"]], grounding=grounding_of(result),
+        retried=result["retried"], latency_seconds=result["seconds"],
+        tokens=Tokens(input=result["input_tokens"], output=result["output_tokens"]),
+        llm_calls=result["llm_calls"], tool_calls=result["tool_calls"])
 
 
 # ------------------------------------------------------------------- web page

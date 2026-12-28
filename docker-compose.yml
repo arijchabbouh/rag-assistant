@@ -1,11 +1,17 @@
-# Neo4j for the knowledge graph (kg/). Start:  docker compose up -d neo4j
-# NEO4J_PASSWORD comes from .env (Docker Compose reads it automatically). Neo4j sets the password the FIRST time
-# the data volume is created; changing it in .env later needs: docker compose down -v (deletes the graph).
+# Everything with one command:  docker compose up --build
+#   neo4j      Neo4j 5.26 Community (graph of the study plans), browser on http://localhost:7474
+#   kg-loader  loads chunks.json into Neo4j once (python -m kg.load_graph), then exits
+#   api        FastAPI + web page on http://localhost:8000 (/ask, /agent/ask, /docs). The agent starts the MCP server
+#              (python -m mcp_server.server) as a subprocess inside this container, over stdio: no extra service.
+#
+# Needs in the project folder: .env (GEMINI_API_KEY, NEO4J_PASSWORD), chunks.json and embeddings.npy.
+# Neo4j sets its password the FIRST time the data volume is created; changing NEO4J_PASSWORD later needs
+# `docker compose down -v` (deletes the graph, kg-loader rebuilds it).
 services:
   neo4j:
     image: neo4j:5.26-community
     ports:
-      - "7474:7474"   # web browser: http://localhost:7474
+      - "7474:7474"   # web browser
       - "7687:7687"   # Bolt protocol, used by the Python driver
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env}
@@ -19,6 +25,32 @@ services:
       interval: 5s
       timeout: 10s
       retries: 24
+
+  kg-loader:
+    build: .
+    image: rag-assistant-app
+    command: ["python", "-m", "kg.load_graph"]
+    environment:
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: rag-assistant-app
+    env_file: .env
+    environment:
+      NEO4J_URI: bolt://neo4j:7687          # overrides the localhost value of .env inside the container
+    ports:
+      - "8000:7860"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      kg-loader:
+        condition: service_completed_successfully
 
 volumes:
   neo4j_data:
