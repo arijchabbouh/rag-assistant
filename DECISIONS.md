@@ -248,6 +248,52 @@ officiels." rather than an answer with an unverified fact.
 **Failures are logged** with the `agent.grounding` logger and as one JSON line each in `logs/grounding_failures.jsonl`
 (not in git: answers contain the students' questions).
 
+## GraphRAG agent: evaluation (2026-12-28)
+
+**Questions: the 30 of `eval_answers.json` + 20 graph questions; the 62 of `eval_questions.json` stay for retrieval
+metrics** (they have no expected answers).
+
+**Graph questions are generated from the graph** (`eval/make_graph_questions.py`): each question is stored with the
+Cypher query that computes its expected answer, and a test checks that the stored answers still equal what the
+queries return. The question wording was written by Claude and must be reviewed. Mix: 4 semester lists, 4 single
+values (hours, credits), 4 counts, 3 option/panier lists, 5 trick questions (semester 7, courses, an option and a
+program that do not exist; checked absent from `chunks.json`: "Aéronautique" was rejected because the 2017 brochure
+mentions it).
+
+**Correctness by text matching, no LLM judge.** Existing questions: `evaluate_answers.score` (all expected facts
+present; refusal when required), the grading already used for the RAG. Graph questions: list = every expected name
+present and no course of another semester/option of the same program (a distractor contained in an expected name is
+ignored); value/count = the expected number written in the answer (digits inside citations ignored); trick = refusal.
+Alternative rejected: LLM-as-judge (cost, non-deterministic, would need its own validation). Limit: a correct answer
+worded differently (an abbreviated course name, "huit" instead of 8) counts as wrong.
+
+**rag_only grounding:** its `[n]` citations are rewritten as `[passage:<chunk id>]` and checked by the same checker
+(id = a retrieved passage, numbers = in the cited passage's text), so the three configurations share one metric.
+
+**graph_only computes the grounding check but does not enforce it**, to measure how often an unchecked agent cites
+something wrong; graph_rag enforces it.
+
+**Costs measured, not estimated:** tokens from Gemini's `usage_metadata` (input + output + thinking) of every call of
+an answer; for rag_only by wrapping `ask.client.models.generate_content` in the evaluation script only. Latency =
+wall time of the whole answer. The MCP server is warmed up (one search, not timed) before the agent runs, because
+rag_only loads its embedding model before timing starts.
+
+**Cache:** `answer_runs/compare/<config>.json`, keyed by question (config in the file name): a rerun only asks what is
+missing; `--report` recomputes the scores without any call. Not in git (answers contain document text).
+
+## GraphRAG agent: packaging (2026-12-28)
+
+**One image for the API and the graph loader; the MCP server runs inside the API container** as the agent's stdio
+subprocess. `docker compose up --build` starts neo4j, then `kg-loader` (loads the graph once and exits), then `api`
+(waits for both). Alternative rejected: a separate MCP container over HTTP (more moving parts for one client).
+
+**The agent starts on the first `/agent/ask` call, not at API startup**, so `/ask` and its tests never pay for the
+subprocess. A dedicated asyncio task opens and closes the MCP client (anyio refuses to close a context from another
+task).
+
+**`/agent/ask` returns answer, citations, grounding status (verified / failed_then_refused / not_checked), latency,
+tokens, Gemini calls and tool calls.** `/ask` is unchanged (its tests pass unchanged).
+
 ## Known weaknesses, not fixed yet
 
 - A "list everything" question sees 25 chunks: "quelles sont toutes les dates du calendrier" returns 25

@@ -1,0 +1,638 @@
+{
+ "_note": "GENERATED, to be reviewed by Arij. The expected answers are computed by the Cypher query stored next to each question (python -m eval.make_graph_questions), never written by hand. Review the wording of each question and that its query really answers it.",
+ "generated": "2026-12-28",
+ "questions": [
+  {
+   "id": "g-list-info-s3",
+   "kind": "list",
+   "question": "Quelles sont les matières du semestre 3 en Informatique ?",
+   "cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(:Semestre {numero: $numero})\n-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "fid": "informatique",
+    "numero": 3
+   },
+   "expected": [
+    "Algorithmique Avancée",
+    "Atelier de Systèmes d'Exploitation",
+    "Comptabilité d’Entreprise",
+    "Programmation Java",
+    "Recherche Opérationnelle et Optimisation",
+    "Réseaux d'entreprises",
+    "Système d'Exploitation",
+    "Systèmes de Gestion des Bases des Données",
+    "Technical English",
+    "Techniques de Recherche d’Emploi",
+    "Technologies Web avancées"
+   ],
+   "distractor_cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(s:Semestre)-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)\n-[:CONTIENT]->(m:Matiere) WHERE NOT s.numero IN $numeros RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "fid": "informatique",
+    "numeros": [
+     3
+    ]
+   },
+   "distractors": [
+    "Algorithmique & Structure de données",
+    "Algorithmique avancée & complexité",
+    "Analyse Numérique 1",
+    "Analyse Numérique 2",
+    "Analyse des Données",
+    "Analyse et conception des Systèmes d'Information",
+    "Anglais",
+    "Architecture des ordinateurs",
+    "Architecture et Programmation parallèle",
+    "Base de Données relationnelles",
+    "Bases de données réparties",
+    "Basic English",
+    "Big Data",
+    "Block Chain",
+    "Business English",
+    "Circuits electroniques & quantique",
+    "Circuits numériques & éléments d'architecture",
+    "Cloud computing",
+    "Communication en Entreprise",
+    "Computer Vision",
+    "Conception avancée des systèmes numériques",
+    "Conception électronique et microélectronique",
+    "Créativité et Entreprenariat",
+    "Culture et Communication 1",
+    "Culture et Communication 2",
+    "Cyber security",
+    "Data Storage",
+    "Data Warehouse Systems & Business Intelligence",
+    "Design Pattern",
+    "DevOps",
+    "Dimensionnement des réseaux",
+    "Droit des TIC",
+    "Développement mobile",
+    "ERP",
+    "Economie de l’Entreprise",
+    "Fondement des réseaux TCP/IP",
+    "Fondements de l'Informatique quantique",
+    "Fouilles des données et IA avancée",
+    "GIS & Spatial Databases",
+    "Génie Logiciel",
+    "IOT",
+    "Ingénierie Avancée des Systèmes d’Information",
+    "Intelligence Artificielle",
+    "Interfaces Homme-Machine",
+    "Logique Formelle",
+    "Management des Projets",
+    "Mathématiques de l’Ingénieur",
+    "Méthodes formelles",
+    "Plateformes Embarquées",
+    "Plateformes de Développement",
+    "Plateformes de développement avancées",
+    "Plateformes quantiques et QPL",
+    "Probabilités & Statistques",
+    "Processus Stochastiques",
+    "Professional English",
+    "Programmation C",
+    "Programmation Orientée Objet C++",
+    "Programmation et administration Système et Réseaux",
+    "Projet fédérateur: Web Application Builder",
+    "Préparation à la certification réseaux",
+    "QoS",
+    "Qualité et Validation logiciels",
+    "Robotique",
+    "Routage des Réseaux",
+    "Réseaux avancés & Routage",
+    "Réseaux de capteurs sans fil",
+    "Réseaux de la 5G",
+    "Réseaux optiques",
+    "Service Oriented Computing (SOC)",
+    "Systèmes Embarqués",
+    "Systèmes d'Exploitation Embarqués et Temps",
+    "Sécurité informatique",
+    "Techniques de virtualisation",
+    "Théorie de l'information",
+    "Théorie des Langages et Compilation",
+    "Théorie des Organisations",
+    "Validation et Test SoC",
+    "Web Basics"
+   ]
+  },
+  {
+   "id": "g-list-meca-s1",
+   "kind": "list",
+   "question": "Quelles sont les matières du semestre 1 en Mécatronique ?",
+   "cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(:Semestre {numero: $numero})\n-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "fid": "mecatronique",
+    "numero": 1
+   },
+   "expected": [
+    "Analyse numérique 1",
+    "Basic English",
+    "Circuits de puissance",
+    "Circuits logiques",
+    "Culture et communication1",
+    "Economie de l’entreprise",
+    "Mathématiques Pour l’Ingénieur",
+    "Matériaux et RDM",
+    "Physique des semi-conducteurs",
+    "Programmation C",
+    "Régulation des systèmes linéaires",
+    "Systèmes d’exploitation LINUX"
+   ],
+   "distractor_cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(s:Semestre)-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)\n-[:CONTIENT]->(m:Matiere) WHERE NOT s.numero IN $numeros RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "fid": "mecatronique",
+    "numeros": [
+     1
+    ]
+   },
+   "distractors": [
+    "Analyse et identification des systèmes",
+    "Analyse numérique 2",
+    "Antennes",
+    "Atelier de Mécanique",
+    "Business English",
+    "CFAO : CATIA",
+    "CFAO : Solid Works",
+    "Circuits programmables et VHDL",
+    "Commande des systèmes complexes",
+    "Commande numérique",
+    "Commande robuste",
+    "Compatibilité d’entreprise",
+    "Construction mécanique",
+    "Conversion de l’Energie 1",
+    "Conversion de l’Energie 2",
+    "Convertisseurs multi-niveaux",
+    "Culture et communication 2",
+    "Droit de travail",
+    "Dynamique des systèmes mécatroniques",
+    "Electronique analogique",
+    "Entrainements électriques à vitesse variable",
+    "Expression et communication professionnelle",
+    "Fonctions électroniques",
+    "Gestion des organisations",
+    "Instrumentation industrielle",
+    "Introduction aux systèmes mécatroniques",
+    "MMC",
+    "Machines spéciales",
+    "Management de projet",
+    "Microprocesseurs et Microcontrôleurs",
+    "Modélisation des systèmes mécatroniques :ADAMS",
+    "Mécanique vibratoire",
+    "Mécatronique et Démarche d’Intégration",
+    "OS Embarqué",
+    "Preparation for the certification",
+    "Probabilités et Statistiques",
+    "Professional English",
+    "Programmation modulaire : LabView",
+    "Projet de Fin d’Année",
+    "RO/Optimisation",
+    "Réseaux locaux industriels",
+    "Soft computing",
+    "Supervision des systèmes automatisés",
+    "Systèmes Embarqués et DSP",
+    "Systèmes robotisés",
+    "Systèmes à Evènements Discrets 2",
+    "Systèmes à événements discrets 1",
+    "Technical English",
+    "Techniques de recherche d’emplois",
+    "Technologie de fabrication",
+    "Traitement du signal analogique",
+    "Traitement du signal numérique",
+    "Traitement d’images et reconnaissance de formes",
+    "Transfert thermique",
+    "Transmission Mécanique",
+    "Transmission analogique de signal",
+    "Transmission numérique de signal"
+   ]
+  },
+  {
+   "id": "g-list-gsil-s2",
+   "kind": "list",
+   "question": "Quelles sont les matières du semestre 2 en Génie des Systèmes Industriels et Logistiques (GSIL) ?",
+   "cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(:Semestre {numero: $numero})\n-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "fid": "gsil",
+    "numero": 2
+   },
+   "expected": [
+    "Analyse et conception des SI",
+    "Analyse numérique 1",
+    "Analyse numérique 2",
+    "Bases de données",
+    "Culture et communication 2",
+    "Gestion des organisations",
+    "Graphes et Heuristique",
+    "Introduction à la chaine logistique",
+    "Machines thermiques",
+    "Professional English",
+    "Projet bibliographique",
+    "RO et Optimisation",
+    "Systèmes électriques et énergies renouvelables"
+   ],
+   "distractor_cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(s:Semestre)-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)\n-[:CONTIENT]->(m:Matiere) WHERE NOT s.numero IN $numeros RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "fid": "gsil",
+    "numeros": [
+     2
+    ]
+   },
+   "distractors": [
+    "Aide à la décision",
+    "Algorithmique & programmation",
+    "Analyse des données et apprentissage",
+    "Atelier de Programmation",
+    "Atelier programmation avancée",
+    "Automatique générale",
+    "Automatismes Industriels",
+    "Bases de la qualité",
+    "Basic English",
+    "Business English",
+    "Business Intelligence",
+    "Business Process Management BPM",
+    "Comptabilité d'entreprise",
+    "Conception des Systèmes Industriels et de Service",
+    "Conception des chaînes logistiques",
+    "Conception et fabrication mécanique",
+    "Configuration des Systèmes de Production",
+    "Coordination de la chaîne logistique",
+    "Création d'entreprises",
+    "Culture et communication 1",
+    "Droit du travail",
+    "Economie de l'entreprise",
+    "Environnement et développement durable",
+    "Ergonomie industrielle",
+    "Expression et communication professionnelle",
+    "Fiabilité des systèmes de production",
+    "Gestion de la production",
+    "Innovation & créativité",
+    "Introduction à la gestion industrielle",
+    "Lean Management",
+    "Lean Six Sigma",
+    "Logistique de distribution",
+    "Logistique des approvisionnements",
+    "Logistique internationale",
+    "Machine Learning (option 1)",
+    "Maintenance industrielle",
+    "Maitrise de l'énergie dans l'industrie",
+    "Maitrise statistique de la qualité",
+    "Management de la maintenance",
+    "Management de la qualité",
+    "Management de projet",
+    "Management stratégique",
+    "Manufacturing Execution System",
+    "Mathématiques pour l'ingénieur",
+    "Matériaux et procédés de fabrication",
+    "Modélisation et simulation des flux",
+    "Métrologie et Instrumentation",
+    "Ordonnancement des SPL",
+    "Physique des composants électroniques",
+    "Planfication Avancée",
+    "Preparation for the certification",
+    "Probabilités et Statistique",
+    "Programmation avancée",
+    "Projet de fin d'année 2",
+    "Supply Chain Analytics",
+    "Systèmes d'information & ERP",
+    "Systèmes à évènements discrets",
+    "Technical English",
+    "Techniques de l'audit qualité",
+    "Techniques de recherche d’emploi",
+    "Transfert Thermique",
+    "Transformation digitale(option 2)"
+   ]
+  },
+  {
+   "id": "g-list-infotro-s4",
+   "kind": "list",
+   "question": "Quelles sont les matières du semestre 4 en Génie des Systèmes Infotroniques ?",
+   "cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(:Semestre {numero: $numero})\n-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "fid": "infotroniques",
+    "numero": 4
+   },
+   "expected": [
+    "Analyse des données",
+    "Bus de communication et interfaces",
+    "Business English",
+    "Communication Numérique",
+    "Développement Mobile",
+    "Electronique HF",
+    "Environnements de développement",
+    "Expression et communication professionnelle",
+    "Intelligence Artificielle",
+    "Linux embarqué",
+    "Management de projet",
+    "Projet de Fin d’Année",
+    "Prototypage et reconfiguration dynamique",
+    "RTOS embarqués",
+    "Vérification formelle"
+   ],
+   "distractor_cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(s:Semestre)-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)\n-[:CONTIENT]->(m:Matiere) WHERE NOT s.numero IN $numeros RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "fid": "infotroniques",
+    "numeros": [
+     4
+    ]
+   },
+   "distractors": [
+    "Algorithmique",
+    "Algorithmique avancée et structure de données",
+    "Analyse et conception de logiciels",
+    "Analyse et identification des systèmes",
+    "Analyse numérique",
+    "Apprentissage par projet 1: Iot",
+    "Apprentissage par projet 1:IoT",
+    "Apprentissage par projet 2: Prototypage et reconfiguration dynamique",
+    "Apprentissage par projet 2: Soc et Noc",
+    "Apprentissage par projet: CAO Electronique",
+    "Apprentissage par projet: Reach Application Development (QT)",
+    "Apprentissage par projet: Systèmes Embarqués",
+    "Apprentissage par projet: Systèmes microprogrammés &µC & PIC",
+    "Architecture reconfigurable et langage de description matérielle",
+    "Atelier de programmation/outil libre de développement",
+    "Basic English",
+    "CAO Circuits",
+    "Capteurs et chaine d’acquisition",
+    "Circuits logiques",
+    "Circuits électriques",
+    "Comptabilité d’entreprise",
+    "Conception électronique multi technologies",
+    "Culture et communication 2",
+    "Culture et communication1",
+    "DSP",
+    "Droit de travail",
+    "Economie de l’entreprise",
+    "Electronique analogique",
+    "Electronique de puissance 1",
+    "Internet des objets et Réseaux des capteurs",
+    "Machines électriques 1",
+    "Mathématiques Pour l’ingénieur",
+    "Microélectronique et VLSI",
+    "Métrologie électrique",
+    "Preparation for the English certification",
+    "Probabilités et Statistiques",
+    "Professional English",
+    "Programmation",
+    "Programmation Orienté Objet",
+    "Programmation modulaire : LABVIEW",
+    "Régulation des systèmes linéaires",
+    "Réseaux informatiques et protocoles",
+    "Soc et Noc",
+    "Systèmes MEMS, MOEMS et Nanotechnologie",
+    "Systèmes de Gestion de Bases de Données",
+    "Systèmes distribués et programmation parallèle",
+    "Systèmes d’exploitation",
+    "Systèmes microprogrammes",
+    "Systèmes échantillonnés",
+    "Sécurité des systèmes embarqués",
+    "Sécurité informatique",
+    "TLA et Compilation",
+    "Technical Englih",
+    "Techniques de recherche d’emplois",
+    "Technologie des composants électroniques",
+    "Test et validation des systèmes embarqués",
+    "Traitement du signal",
+    "Vision et traitement d’images",
+    "μcontrôleur avancés"
+   ]
+  },
+  {
+   "id": "g-value-poo-total",
+   "kind": "value",
+   "question": "Quel est le volume horaire total de Programmation Orientée Objet C++ en Informatique ?",
+   "cypher": "MATCH (m:Matiere {id: $mid}) RETURN m[$prop] AS value",
+   "params": {
+    "mid": "informatique/s2/ue-tc-8/programmation-orientee-objet-c",
+    "prop": "total"
+   },
+   "expected": [
+    67.5
+   ]
+  },
+  {
+   "id": "g-value-bdd-tp",
+   "kind": "value",
+   "question": "Combien d'heures de TP compte la matière Bases de données en GSIL ?",
+   "cypher": "MATCH (m:Matiere {id: $mid}) RETURN m[$prop] AS value",
+   "params": {
+    "mid": "gsil/s2/ue-1-8/bases-de-donnees",
+    "prop": "tp"
+   },
+   "expected": [
+    15.0
+   ]
+  },
+  {
+   "id": "g-value-automatique-credits",
+   "kind": "value",
+   "question": "Combien de crédits vaut la matière Automatique générale en GSIL ?",
+   "cypher": "MATCH (m:Matiere {id: $mid}) RETURN m[$prop] AS value",
+   "params": {
+    "mid": "gsil/s1/ue-1-4/automatique-generale",
+    "prop": "credits_coefficient"
+   },
+   "expected": [
+    4.0
+   ]
+  },
+  {
+   "id": "g-value-metrologie-ci",
+   "kind": "value",
+   "question": "Combien d'heures de C.I compte la matière Métrologie et Instrumentation en GSIL ?",
+   "cypher": "MATCH (m:Matiere {id: $mid}) RETURN m[$prop] AS value",
+   "params": {
+    "mid": "gsil/s3/ue-2-3/metrologie-et-instrumentation",
+    "prop": "ci"
+   },
+   "expected": [
+    45.0
+   ]
+  },
+  {
+   "id": "g-count-ue-tc10",
+   "kind": "count",
+   "question": "Combien de matières contient l'UE TC.10 du semestre 2 en Informatique ?",
+   "cypher": "MATCH (u:UE {id: $uid})-[:CONTIENT]->(m:Matiere) RETURN count(m) AS value",
+   "params": {
+    "uid": "informatique/s2/ue-tc-10"
+   },
+   "expected": [
+    4
+   ]
+  },
+  {
+   "id": "g-count-ue-gsil-27",
+   "kind": "count",
+   "question": "Combien de matières contient l'UE.2.7 du semestre 4 en GSIL ?",
+   "cypher": "MATCH (u:UE {id: $uid})-[:CONTIENT]->(m:Matiere) RETURN count(m) AS value",
+   "params": {
+    "uid": "gsil/s4/ue-2-7"
+   },
+   "expected": [
+    5
+   ]
+  },
+  {
+   "id": "g-count-ues-info-s1",
+   "kind": "count",
+   "question": "Combien d'unités d'enseignement (UE) compte le semestre 1 en Informatique ?",
+   "cypher": "MATCH (:Semestre {id: $sid})-[:CONTIENT_UE|A_OPTION*1..2]->(u:UE) RETURN count(DISTINCT u) AS value",
+   "params": {
+    "sid": "informatique/s1"
+   },
+   "expected": [
+    6
+   ]
+  },
+  {
+   "id": "g-count-panier-rx",
+   "kind": "count",
+   "question": "Combien de matières contient le panier Rx du semestre 5 en Informatique ?",
+   "cypher": "MATCH (:Option {id: $oid})-[:CONTIENT_UE]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN count(m) AS value",
+   "params": {
+    "oid": "informatique/s5/panier-rx"
+   },
+   "expected": [
+    7
+   ]
+  },
+  {
+   "id": "g-option-panier-si",
+   "kind": "list",
+   "question": "Quelles sont les matières du panier SI en troisième année Informatique ?",
+   "cypher": "MATCH (o:Option {id: $oid})-[:CONTIENT_UE]->(:UE)-[:CONTIENT]->(m:Matiere)\nRETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "oid": "informatique/s5/panier-si"
+   },
+   "expected": [
+    "Bases de données réparties",
+    "Big Data",
+    "Cloud computing",
+    "Data Storage",
+    "Design Pattern",
+    "DevOps",
+    "ERP",
+    "GIS & Spatial Databases",
+    "IOT",
+    "Plateformes de développement avancées",
+    "Qualité et Validation logiciels",
+    "Réseaux de capteurs sans fil"
+   ],
+   "distractor_cypher": "MATCH (s:Semestre)-[:A_OPTION]->(o:Option)-[:CONTIENT_UE]->(:UE)-[:CONTIENT]->(m:Matiere)\nWHERE s.id = $sid AND o.id <> $oid RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "sid": "informatique/s5",
+    "oid": "informatique/s5/panier-si"
+   },
+   "distractors": [
+    "Architecture et Programmation parallèle",
+    "Block Chain",
+    "Conception avancée des systèmes numériques",
+    "Conception électronique et microélectronique",
+    "Dimensionnement des réseaux",
+    "Fondements de l'Informatique quantique",
+    "Plateformes Embarquées",
+    "Plateformes quantiques et QPL",
+    "Préparation à la certification réseaux",
+    "QoS",
+    "Robotique",
+    "Réseaux de la 5G",
+    "Réseaux optiques",
+    "Systèmes d'Exploitation Embarqués et Temps",
+    "Techniques de virtualisation",
+    "Validation et Test SoC"
+   ]
+  },
+  {
+   "id": "g-option-gsil-options",
+   "kind": "list",
+   "question": "Quelles sont les options de la troisième année en GSIL ?",
+   "cypher": "MATCH (:Semestre {id: $sid})-[:A_OPTION]->(o:Option) RETURN o.nom AS value ORDER BY value",
+   "params": {
+    "sid": "gsil/s5"
+   },
+   "expected": [
+    "Logistique",
+    "Management des Systèmes de Production et Service (MSPS)",
+    "Qualité & Maintenance"
+   ]
+  },
+  {
+   "id": "g-option-logistique",
+   "kind": "list",
+   "question": "Quelles sont les matières de l'option Logistique au semestre 5 en GSIL ?",
+   "cypher": "MATCH (o:Option {id: $oid})-[:CONTIENT_UE]->(:UE)-[:CONTIENT]->(m:Matiere)\nRETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "oid": "gsil/s5/logistique"
+   },
+   "expected": [
+    "Conception des chaînes logistiques",
+    "Configuration des Systèmes de Production",
+    "Coordination de la chaîne logistique",
+    "Création d'entreprises",
+    "Droit du travail",
+    "Environnement et développement durable",
+    "Lean Management",
+    "Logistique de distribution",
+    "Logistique internationale",
+    "Machine Learning (option 1)",
+    "Management de la maintenance",
+    "Management de la qualité",
+    "Preparation for the certification",
+    "Supply Chain Analytics",
+    "Systèmes d'information & ERP",
+    "Transformation digitale(option 2)"
+   ],
+   "distractor_cypher": "MATCH (s:Semestre)-[:A_OPTION]->(o:Option)-[:CONTIENT_UE]->(:UE)-[:CONTIENT]->(m:Matiere)\nWHERE s.id = $sid AND o.id <> $oid RETURN DISTINCT m.nom AS value ORDER BY value",
+   "distractor_params": {
+    "sid": "gsil/s5",
+    "oid": "gsil/s5/logistique"
+   },
+   "distractors": [
+    "Business Process Management BPM",
+    "Conception des Systèmes Industriels et de Service",
+    "Ergonomie industrielle",
+    "Fiabilité des systèmes de production",
+    "Lean Six Sigma",
+    "Maitrise statistique de la qualité",
+    "Planfication Avancée",
+    "Techniques de l'audit qualité"
+   ]
+  },
+  {
+   "id": "g-trick-info-s7",
+   "kind": "refusal",
+   "question": "Quelles sont les matières du semestre 7 en Informatique ?",
+   "cypher": "MATCH (:Filiere {id: $fid})-[:A_SEMESTRE]->(:Semestre {numero: $numero})\n-[:CONTIENT_UE|A_OPTION*1..2]->(:UE)-[:CONTIENT]->(m:Matiere) RETURN DISTINCT m.nom AS value ORDER BY value",
+   "params": {
+    "fid": "informatique",
+    "numero": 7
+   },
+   "expected": null
+  },
+  {
+   "id": "g-trick-chimie",
+   "kind": "refusal",
+   "question": "Quel est le volume horaire du cours de Chimie organique en Mécatronique ?",
+   "cypher": "MATCH (m:Matiere) WHERE toLower(m.nom) CONTAINS 'chimie' RETURN m.nom AS value",
+   "expected": null
+  },
+  {
+   "id": "g-trick-deep-learning",
+   "kind": "refusal",
+   "question": "Combien de crédits vaut la matière Deep Learning quantique ?",
+   "cypher": "MATCH (m:Matiere) WHERE toLower(m.nom) CONTAINS 'deep learning' RETURN m.nom AS value",
+   "expected": null
+  },
+  {
+   "id": "g-trick-option-biologie",
+   "kind": "refusal",
+   "question": "Quelles matières contient l'option Biologie marine de GSIL ?",
+   "cypher": "MATCH (o:Option) WHERE toLower(o.nom) CONTAINS 'biologie' RETURN o.nom AS value",
+   "expected": null
+  },
+  {
+   "id": "g-trick-genie-civil",
+   "kind": "refusal",
+   "question": "Quelles sont les matières du semestre 1 de la filière Génie Civil ?",
+   "cypher": "MATCH (f:Filiere) WHERE toLower(f.nom) CONTAINS 'civil' RETURN f.nom AS value",
+   "expected": null
+  }
+ ]
+}

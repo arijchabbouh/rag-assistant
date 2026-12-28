@@ -1,0 +1,665 @@
+{
+ "generated": "2026-12-28T22:04:57",
+ "command": "python -m eval.compare_configs",
+ "answers_from": "2026-12-28T21:36:02",
+ "answers_to": "2026-12-28T22:04:53",
+ "configs": {
+  "rag_only": {
+   "answered": 50,
+   "questions": 50,
+   "correct_all": 0.86,
+   "correct_existing": 0.9666666666666667,
+   "correct_graph": 0.7,
+   "list_recall": 0.931547619047619,
+   "grounding_rate": 1.0,
+   "grounding_checks": 91,
+   "fully_grounded_answers": 1.0,
+   "refusal_correct": 1.0,
+   "false_refusals": 0.05,
+   "avg_seconds": 3.5819999999999994,
+   "avg_tokens": 2486.98,
+   "avg_llm_calls": 1.36,
+   "retries": 13,
+   "per_question": {
+    "existing-0": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-1": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-2": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-3": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-4": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-5": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-6": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-7": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-8": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-9": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-10": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-11": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-12": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-13": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-14": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-15": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-16": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-17": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-18": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-19": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-20": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-21": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-22": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-23": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-24": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-25": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-26": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-27": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-28": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-29": {
+     "correct": true,
+     "refused": true
+    },
+    "g-list-info-s3": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-meca-s1": {
+     "correct": false,
+     "refused": false
+    },
+    "g-list-gsil-s2": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-infotro-s4": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-poo-total": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-bdd-tp": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-automatique-credits": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-metrologie-ci": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ue-tc10": {
+     "correct": false,
+     "refused": false
+    },
+    "g-count-ue-gsil-27": {
+     "correct": false,
+     "refused": false
+    },
+    "g-count-ues-info-s1": {
+     "correct": false,
+     "refused": true
+    },
+    "g-count-panier-rx": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-panier-si": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-gsil-options": {
+     "correct": false,
+     "refused": false
+    },
+    "g-option-logistique": {
+     "correct": false,
+     "refused": false
+    },
+    "g-trick-info-s7": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-chimie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-deep-learning": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-option-biologie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-genie-civil": {
+     "correct": true,
+     "refused": true
+    }
+   }
+  },
+  "graph_only": {
+   "answered": 50,
+   "questions": 50,
+   "correct_all": 0.52,
+   "correct_existing": 0.2,
+   "correct_graph": 1.0,
+   "list_recall": 1.0,
+   "grounding_rate": 1.0,
+   "grounding_checks": 121,
+   "fully_grounded_answers": 1.0,
+   "refusal_correct": 1.0,
+   "false_refusals": 0.525,
+   "avg_seconds": 12.278400000000001,
+   "avg_tokens": 1977.16,
+   "avg_llm_calls": 1.66,
+   "retries": 0,
+   "per_question": {
+    "existing-0": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-1": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-2": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-3": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-4": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-5": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-6": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-7": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-8": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-9": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-10": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-11": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-12": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-13": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-14": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-15": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-16": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-17": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-18": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-19": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-20": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-21": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-22": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-23": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-24": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-25": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-26": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-27": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-28": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-29": {
+     "correct": true,
+     "refused": true
+    },
+    "g-list-info-s3": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-meca-s1": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-gsil-s2": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-infotro-s4": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-poo-total": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-bdd-tp": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-automatique-credits": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-metrologie-ci": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ue-tc10": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ue-gsil-27": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ues-info-s1": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-panier-rx": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-panier-si": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-gsil-options": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-logistique": {
+     "correct": true,
+     "refused": false
+    },
+    "g-trick-info-s7": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-chimie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-deep-learning": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-option-biologie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-genie-civil": {
+     "correct": true,
+     "refused": true
+    }
+   }
+  },
+  "graph_rag": {
+   "answered": 50,
+   "questions": 50,
+   "correct_all": 0.88,
+   "correct_existing": 0.8,
+   "correct_graph": 1.0,
+   "list_recall": 1.0,
+   "grounding_rate": 1.0,
+   "grounding_checks": 145,
+   "fully_grounded_answers": 1.0,
+   "refusal_correct": 1.0,
+   "false_refusals": 0.075,
+   "avg_seconds": 14.065800000000001,
+   "avg_tokens": 3206.38,
+   "avg_llm_calls": 2.14,
+   "retries": 0,
+   "per_question": {
+    "existing-0": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-1": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-2": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-3": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-4": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-5": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-6": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-7": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-8": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-9": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-10": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-11": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-12": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-13": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-14": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-15": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-16": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-17": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-18": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-19": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-20": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-21": {
+     "correct": false,
+     "refused": false
+    },
+    "existing-22": {
+     "correct": true,
+     "refused": false
+    },
+    "existing-23": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-24": {
+     "correct": false,
+     "refused": true
+    },
+    "existing-25": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-26": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-27": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-28": {
+     "correct": true,
+     "refused": true
+    },
+    "existing-29": {
+     "correct": true,
+     "refused": true
+    },
+    "g-list-info-s3": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-meca-s1": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-gsil-s2": {
+     "correct": true,
+     "refused": false
+    },
+    "g-list-infotro-s4": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-poo-total": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-bdd-tp": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-automatique-credits": {
+     "correct": true,
+     "refused": false
+    },
+    "g-value-metrologie-ci": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ue-tc10": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ue-gsil-27": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-ues-info-s1": {
+     "correct": true,
+     "refused": false
+    },
+    "g-count-panier-rx": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-panier-si": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-gsil-options": {
+     "correct": true,
+     "refused": false
+    },
+    "g-option-logistique": {
+     "correct": true,
+     "refused": false
+    },
+    "g-trick-info-s7": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-chimie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-deep-learning": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-option-biologie": {
+     "correct": true,
+     "refused": true
+    },
+    "g-trick-genie-civil": {
+     "correct": true,
+     "refused": true
+    }
+   }
+  }
+ }
+}
